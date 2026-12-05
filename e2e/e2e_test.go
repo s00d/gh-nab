@@ -393,7 +393,7 @@ func TestFirstAddPutsBinOnPath(t *testing.T) {
 	e.sh(repo, "git tag v0.1.0")
 	out := e.ok("add", url)
 	contains(t, out, "to PATH in ~/.zshrc")
-	contains(t, out, `export PATH="`+filepath.Join(e.home, "bin")+`:$PATH"`)
+	contains(t, out, `export PATH="$HOME/nab/bin:$PATH"`)
 	_, url2 := e.repo("hello2", strings.ReplaceAll(hello, "hello", "hello2"))
 	out = e.ok("add", url2)
 	contains(t, out, "new terminals have it")

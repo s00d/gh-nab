@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Download bars fit the terminal width (a wider line wrapped and left a row behind on every redraw).
+- The PATH line printed after the first `add` uses `$HOME`.
+- Version string without `+dirty`.
+- Demo GIF shows real repos: a release install, an update, `check` on a desktop app.
+
 ## v0.1.1 (2026-12-05)
 
 - After the first `add`, nab prints the line that puts `~/.nab/bin` on PATH in the current terminal (a program can't change its parent shell's PATH; new terminals get it from the rc file).

@@ -24,3 +24,14 @@ func TestBarLine(t *testing.T) {
 	task.Done("ok")    // no loop running: must not block
 	task.Fail("again") // second finish is a no-op
 }
+
+// A line wider than the terminal wraps and \r can't redraw it: the bar
+// must leave room for the rest of the line.
+func TestBarLineFitsTerminal(t *testing.T) {
+	t.Setenv("GH_FORCE_TTY", "80")
+	task := &Task{msg: "logutil-aarch64-apple-darwin", started: time.Now().Add(-time.Second), stop: make(chan struct{})}
+	task.Progress(1400<<10, 1500<<10)
+	if w := ansi.StringWidth(task.barLine()); w >= 80 {
+		t.Fatalf("line is %d wide on an 80-column terminal", w)
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 var frames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
@@ -80,7 +81,9 @@ func (t *Task) draw() {
 	}
 	t.mu.Unlock()
 	out.Lock()
-	lipgloss.Fprint(os.Stderr, "\r\033[2K"+line)
+	// A line wider than the terminal wraps, and \r then redraws only its
+	// last row: every frame would leave a row behind.
+	lipgloss.Fprint(os.Stderr, "\r\033[2K"+ansi.Truncate(line, Width()-1, "…"))
 	out.Unlock()
 }
 
@@ -95,9 +98,13 @@ func (t *Task) barLine() string {
 	if t.total <= 0 {
 		return fmt.Sprintf("  %s %s %s %s", Cyan.Render("↓"), t.msg, Bold.Render(humanBytes(t.done)), speed)
 	}
-	width := min(40, max(10, Width()-60))
-	frac := float64(t.done) / float64(t.total)
-	filled := int(frac * float64(width))
+	f := float64(t.done) / float64(t.total)
+	head := fmt.Sprintf("  %s %s ", Cyan.Render("↓"), t.msg)
+	tail := fmt.Sprintf(" %s %s %s", Bold.Render(fmt.Sprintf("%3.0f%%", f*100)),
+		Dim.Render(humanBytes(t.done)+"/"+humanBytes(t.total)), speed)
+	// The bar takes what's left of the line.
+	width := min(40, max(10, Width()-1-ansi.StringWidth(head)-ansi.StringWidth(tail)))
+	filled := int(f * float64(width))
 	var b strings.Builder
 	for i := range width {
 		if i < filled {
@@ -106,9 +113,7 @@ func (t *Task) barLine() string {
 			b.WriteString(lipgloss.NewStyle().Foreground(dark).Render("━"))
 		}
 	}
-	return fmt.Sprintf("  %s %s %s %s %s %s", Cyan.Render("↓"), t.msg, b.String(),
-		Bold.Render(fmt.Sprintf("%3.0f%%", frac*100)),
-		Dim.Render(humanBytes(t.done)+"/"+humanBytes(t.total)), speed)
+	return head + b.String() + tail
 }
 
 func at(colors []color.Color, i, width int) color.Color {

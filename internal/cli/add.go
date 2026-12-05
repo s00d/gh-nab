@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/cli/go-gh/v2/pkg/prompter"
 	"github.com/s00d/gh-nab/internal/gitx"
@@ -127,7 +128,13 @@ func nowLine(bin string) string {
 	switch {
 	case platform.OS == "windows":
 		return `$env:Path = "` + bin + `;" + $env:Path`
-	case filepath.Base(os.Getenv("SHELL")) == "fish":
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		if rest, ok := strings.CutPrefix(bin, home+string(filepath.Separator)); ok {
+			bin = "$HOME/" + filepath.ToSlash(rest)
+		}
+	}
+	if filepath.Base(os.Getenv("SHELL")) == "fish" {
 		return "fish_add_path " + bin
 	}
 	return `export PATH="` + bin + `:$PATH"`
