@@ -294,7 +294,7 @@ func TestDesktopAppWithoutBins(t *testing.T) {
 
 	out := e.ok("add", url)
 	contains(t, out, "tool v1.0.0 installed")
-	if strings.Contains(out, "linked") {
+	if strings.Contains(out, "linked") || strings.Contains(out, "not on PATH") {
 		t.Fatal("nothing must be linked:\n" + out)
 	}
 	if got := e.sh(e.root, "cat \""+app+"\""); got != "v1.0.0" {

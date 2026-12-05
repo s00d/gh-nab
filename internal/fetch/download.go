@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -15,12 +16,21 @@ type Progress func(done, total int64)
 
 var client = &http.Client{Timeout: 30 * time.Minute}
 
+// localPath turns a file:// URL path into an OS path: "/C:/x" is C:\x on Windows.
+func localPath(p string) string {
+	p = filepath.FromSlash(p)
+	if len(p) > 2 && p[0] == filepath.Separator && p[2] == ':' {
+		p = p[1:]
+	}
+	return p
+}
+
 // Download saves url to dest. file:// URLs are copied (handy for local repos and tests).
 func Download(url, dest string, progress Progress) error {
 	var body io.Reader
 	total := int64(-1)
 	if path, ok := strings.CutPrefix(url, "file://"); ok {
-		f, err := os.Open(path)
+		f, err := os.Open(localPath(path))
 		if err != nil {
 			return err
 		}

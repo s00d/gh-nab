@@ -56,7 +56,7 @@ func addCmd() *cobra.Command {
 }
 
 func addApps(st *store.Store, req install.Request, refs resolve.Refs, apps []string) error {
-	var installed bool
+	var linked bool // a program landed in bin/: worth a PATH hint
 	for _, app := range apps {
 		req.App = app
 		out, err := install.Install(st, req, &refs)
@@ -71,10 +71,10 @@ func addApps(st *store.Store, req install.Request, refs resolve.Refs, apps []str
 		if err != nil {
 			return err
 		}
-		installed = installed || out.Installed
+		linked = linked || out.Installed && len(st.State.Pkgs[out.Name].Bins) > 0
 		ui.Done(out.String())
 	}
-	if installed {
+	if linked {
 		pathHint(st.Paths)
 	}
 	return nil

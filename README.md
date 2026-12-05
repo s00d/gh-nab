@@ -27,23 +27,6 @@ gh nab add junegunn/fzf       # latest release asset for this OS/arch
 
 ---
 
-## Contents
-
-- [Full freedom](#full-freedom)
-- [Installation](#installation)
-- [Commands](#commands)
-- [Versions and updates](#versions-and-updates)
-- [nab.toml](#nabtoml)
-  - [Install steps](#install-steps)
-  - [Platforms](#platforms)
-  - [Hooks and variables](#hooks-and-variables)
-  - [Several programs in one repo](#several-programs-in-one-repo)
-  - [Desktop apps and installers](#desktop-apps-and-installers)
-- [How it works](#how-it-works)
-- [License](#license)
-
----
-
 ## Full freedom
 
 nab doesn't judge what you install. No formula review, no audit rules, no allow-lists of
