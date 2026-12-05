@@ -4,6 +4,7 @@
 package release
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/cli/go-gh/v2/pkg/api"
+	"github.com/cli/go-gh/v2/pkg/auth"
 	"github.com/cli/go-gh/v2/pkg/repository"
 )
 
@@ -84,8 +86,23 @@ func Pick(assets []Asset, goos, goarch, match string) (Asset, error) {
 	return list[0].a, nil
 }
 
-func client(host string, headers map[string]string) (*http.Client, error) {
-	return api.NewHTTPClient(api.ClientOptions{Host: host, Headers: headers, LogIgnoreEnv: true})
+// get requests an API URL with gh's login when there is one; without it,
+// anonymously (public repos still work, with GitHub's lower rate limit).
+func get(host, u, accept string) (*http.Response, error) {
+	c := http.DefaultClient
+	if token, _ := auth.TokenForHost(host); token != "" {
+		var err error
+		if c, err = api.NewHTTPClient(api.ClientOptions{Host: host, AuthToken: token, LogIgnoreEnv: true}); err != nil {
+			return nil, err
+		}
+	}
+	req, err := http.NewRequest(http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", accept)
+	req.Header.Set("User-Agent", "gh-nab")
+	return c.Do(req)
 }
 
 func apiBase(host string) string {
@@ -97,31 +114,35 @@ func apiBase(host string) string {
 
 // Assets lists the assets of the release tagged tag.
 func Assets(repo repository.Repository, tag string) ([]Asset, error) {
-	rc, err := api.NewRESTClient(api.ClientOptions{Host: repo.Host, LogIgnoreEnv: true})
+	u := fmt.Sprintf("%srepos/%s/%s/releases/tags/%s", apiBase(repo.Host), repo.Owner, repo.Name, url.PathEscape(tag))
+	resp, err := get(repo.Host, u, "application/vnd.github+json")
 	if err != nil {
 		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		hint := ""
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusForbidden {
+			hint = " (private repo or rate limit? run `gh auth login`)"
+		}
+		return nil, fmt.Errorf("no GitHub release %s in %s/%s: %s%s", tag, repo.Owner, repo.Name, resp.Status, hint)
 	}
 	var rel struct {
 		Assets []Asset `json:"assets"`
 	}
-	path := fmt.Sprintf("repos/%s/%s/releases/tags/%s", repo.Owner, repo.Name, url.PathEscape(tag))
-	if err := rc.Get(path, &rel); err != nil {
-		return nil, fmt.Errorf("no GitHub release %s in %s/%s: %w", tag, repo.Owner, repo.Name, err)
+	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
+		return nil, fmt.Errorf("bad release data from GitHub: %w", err)
 	}
 	return rel.Assets, nil
 }
 
 // Open starts streaming an asset; the caller closes the body.
 func Open(repo repository.Repository, a Asset) (*http.Response, error) {
-	c, err := client(repo.Host, map[string]string{"Accept": "application/octet-stream"})
-	if err != nil {
-		return nil, err
-	}
 	u := a.URL
 	if u == "" {
 		u = fmt.Sprintf("%srepos/%s/%s/releases/assets/%d", apiBase(repo.Host), repo.Owner, repo.Name, a.ID)
 	}
-	resp, err := c.Get(u)
+	resp, err := get(repo.Host, u, "application/octet-stream")
 	if err != nil {
 		return nil, err
 	}

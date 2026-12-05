@@ -11,6 +11,21 @@ gh nab shell-init --write          # put ~/.nab/bin on PATH once
 gh nab add junegunn/fzf            # latest release asset for this OS/arch
 ```
 
+### New to `gh`?
+
+`gh` is [GitHub CLI](https://github.com/cli/cli), GitHub's official command-line tool;
+nab runs as one of its extensions. You need `gh` and `git` installed:
+
+1. Install `gh`: [installation guide](https://github.com/cli/cli#installation)
+   (`brew install gh`, `winget install --id GitHub.cli`, `sudo apt install gh`, …).
+2. Log in: `gh auth login` ([docs](https://cli.github.com/manual/gh_auth_login)).
+   Public repos work without it, private repos and higher API limits need it.
+3. Install nab: `gh extension install s00d/gh-nab`.
+
+More: [GitHub CLI manual](https://cli.github.com/manual/),
+[about extensions](https://docs.github.com/en/github-cli/github-cli/using-github-cli-extensions),
+[`gh extension` commands](https://cli.github.com/manual/gh_extension).
+
 ## Commands
 
 | command | aliases | what |
