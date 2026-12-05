@@ -89,7 +89,7 @@ func TestSetupExeInstallUpdateRemove(t *testing.T) {
 	release("v1.0.0")
 
 	out := nab("add", repo)
-	if !strings.Contains(out, "tool v1.0.0 installed") || strings.Contains(out, "not on PATH") {
+	if !strings.Contains(out, "tool v1.0.0 installed") || strings.Contains(out, "PATH") {
 		t.Fatal(out)
 	}
 	if got := installed(); got != "v1.0.0" {

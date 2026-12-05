@@ -100,8 +100,18 @@ func onPath(p store.Paths) bool {
 	return slices.Contains(filepath.SplitList(os.Getenv("PATH")), p.Bin())
 }
 
+// pathHint puts bin/ on PATH the first time a program lands there.
 func pathHint(p store.Paths) {
-	if !onPath(p) {
-		ui.Warn(ui.Tilde(p.Bin()) + " is not on PATH: run `gh nab shell-init --write`")
+	if onPath(p) {
+		return
+	}
+	where, changed, err := addToPath(p.Bin())
+	switch {
+	case err != nil:
+		ui.Warn(ui.Tilde(p.Bin()) + " is not on PATH and adding it failed: " + err.Error())
+	case changed:
+		ui.OK("added " + ui.Bold.Render(ui.Tilde(p.Bin())) + " to PATH in " + ui.Tilde(where) + ui.Dim.Render(": open a new terminal"))
+	default:
+		ui.Info("open a new terminal to use it (" + ui.Tilde(p.Bin()) + " is set up in " + ui.Tilde(where) + ")")
 	}
 }

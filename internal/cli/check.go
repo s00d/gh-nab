@@ -50,6 +50,9 @@ type checked struct {
 	tag       string // the tag checked, if any: fills {tag} in urls
 	assets    []release.Asset
 	hasAssets bool // assets were looked up: release steps can be matched
+	noFile    bool // the repo has no nab.toml: everything comes from its release
+	fits      int  // platforms that got something
+
 }
 
 func loadCheck(src string) (*checked, error) {
@@ -110,6 +113,7 @@ func loadRemote(src string) (*checked, error) {
 			return nil, err
 		}
 	} else {
+		c.noFile = true
 		ui.Info("no " + store.Manifest + ": nab takes the GitHub release asset for each platform")
 	}
 	if !strings.HasPrefix(target.RefName, "refs/tags/") {
@@ -153,6 +157,14 @@ func (c *checked) report() error {
 	}
 	if len(problems) > 0 {
 		return fmt.Errorf("%s in %s", plural(len(problems), "problem"), store.Manifest)
+	}
+	if c.noFile {
+		total := len(platform.Targets) * max(1, len(m.Apps))
+		if c.fits == 0 {
+			return fmt.Errorf("no release asset fits any platform: add a %s", store.Manifest)
+		}
+		ui.Done(fmt.Sprintf("works without %s on %d of %d platforms", store.Manifest, c.fits, total))
+		return nil
 	}
 	ui.Done(store.Manifest + " is valid")
 	return nil
@@ -206,8 +218,15 @@ func (c *checked) app(a *manifest.App, name string) {
 
 // source tells where an app's files come from on goos/goarch.
 func (c *checked) source(a *manifest.App, goos, goarch string) []string {
+	fits := true
+	defer func() {
+		if fits {
+			c.fits++
+		}
+	}()
 	step, ok := a.StepFor(platform.KeysFor(goos, goarch))
 	if !ok {
+		fits = false
 		return []string{ui.Red.Render("✗ none"), ui.Dim.Render("no [install.*] section matches")}
 	}
 	var src, from string
@@ -228,10 +247,14 @@ func (c *checked) source(a *manifest.App, goos, goarch string) []string {
 		src = ui.Green.Render("release")
 		switch {
 		case c.hasAssets:
-			if asset, err := release.Pick(c.assets, goos, goarch, step.Asset); err == nil {
-				from = ui.Bold.Render(asset.Name)
+			if asset, err := release.Pick(c.assets, release.Machine{OS: goos, Arch: goarch, Deb: true}, step.Asset); err == nil {
+				from = ui.Bold.Render(asset.Name) + kindNote(asset.Name)
 			} else {
-				src, from = ui.Red.Render("✗ release"), ui.Red.Render(err.Error())
+				fits = false
+				src, from = ui.Red.Render("✗ release"), ui.Red.Render("no asset fits")
+				if step.Asset != "" {
+					from += ui.Dim.Render(" /" + step.Asset + "/")
+				}
 			}
 		case step.Asset != "":
 			from = "asset " + ui.Dim.Render("/"+step.Asset+"/")
@@ -267,6 +290,7 @@ func hookSections(a *manifest.App) [][2]string {
 		get  func(manifest.Hooks) string
 	}{
 		{"pre_install", func(h manifest.Hooks) string { return h.PreInstall }},
+		{"post_download", func(h manifest.Hooks) string { return h.PostDownload }},
 		{"post_install", func(h manifest.Hooks) string { return h.PostInstall }},
 		{"uninstall", func(h manifest.Hooks) string { return h.Uninstall }},
 	} {
@@ -281,4 +305,17 @@ func hookSections(a *manifest.App) [][2]string {
 		}
 	}
 	return out
+}
+
+// kindNote says how an installer-like asset ends up on the system.
+func kindNote(asset string) string {
+	info, _ := release.Classify(asset)
+	note := map[release.Kind]string{
+		release.DMG: "app → Applications", release.PKG: "macOS installer", release.MSI: "Windows Installer",
+		release.Setup: "setup, run silently", release.AppImage: "AppImage", release.Deb: "apt / dpkg", release.RPM: "dnf / rpm",
+	}[info.Kind]
+	if note == "" {
+		return ""
+	}
+	return ui.Dim.Render(" (" + note + ")")
 }

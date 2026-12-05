@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/s00d/gh-nab/internal/gitx"
+	"github.com/s00d/gh-nab/internal/installer"
 	"github.com/s00d/gh-nab/internal/manifest"
 	"github.com/s00d/gh-nab/internal/platform"
 	"github.com/s00d/gh-nab/internal/resolve"
@@ -98,8 +99,9 @@ func Install(st *store.Store, req Request, refs *resolve.Refs) (Outcome, error) 
 	if err := os.MkdirAll(prefix, 0o755); err != nil {
 		return Outcome{}, err
 	}
-	j := &job{paths: paths, app: app, hasManifest: hasManifest, name: name, url: req.URL, repo: repo, target: target, prefix: prefix, oldVersion: old.Version}
-	bins, err := j.build()
+	j := &job{paths: paths, app: app, hasManifest: hasManifest, name: name, url: req.URL, repo: repo, target: target, prefix: prefix, oldVersion: old.Version,
+		oldPlaced: old.Placed, sys: installer.Here()}
+	bins, placed, err := j.build()
 	if err == nil {
 		err = checkOwners(st, name, bins)
 	}
@@ -116,7 +118,7 @@ func Install(st *store.Store, req Request, refs *resolve.Refs) (Outcome, error) 
 		return Outcome{}, err
 	}
 	st.State.Pkgs[name] = store.Pkg{URL: req.URL, App: req.App, Track: req.Track, Pinned: req.Pinned, Version: target.Label, SHA: target.SHA, Bins: names,
-		Title: app.Title, Description: app.Description}
+		Title: app.Title, Description: app.Description, Placed: placed}
 	delete(st.Cache.Outdated, name)
 	return Outcome{Name: name, Version: target.Label, Installed: true}, st.Save()
 }

@@ -8,6 +8,10 @@ First version.
 - Versions from git: latest semver tag, a branch, a tag or a commit.
 - `check`: validates a `nab.toml` and shows, per platform, the release asset, URL or build it installs.
 - `title` and `description` in `nab.toml`, shown by `check` and `info`.
+- Works without `nab.toml` on most repos: release files are picked by OS, arch and kind (archive, binary, dmg, pkg, msi, setup.exe, AppImage, deb, rpm), and installers are run and removed the way each kind expects.
+- More archive formats: `tar.xz`, `tar.bz2`, `tar.zst`, single `.gz`/`.bz2`; symlinks inside zips.
+- `post_download` hook: checks on the downloaded file (checksums, signatures) that can stop the install.
+- The first `add` puts `~/.nab/bin` on PATH.
 - Optional `nab.toml`: GitHub release assets, URLs or source builds per platform; hooks; several programs per repo.
 - Updates only on request (`outdated`, `upgrade`); nothing runs in the background.
 - Atomic switch between versions; a failed update keeps the old one.

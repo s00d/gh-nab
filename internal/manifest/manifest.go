@@ -64,9 +64,14 @@ func (s Step) Source() Source {
 }
 
 type Hooks struct {
-	PreInstall  string `toml:"pre_install"`
-	PostInstall string `toml:"post_install"`
-	Uninstall   string `toml:"uninstall"`
+	PreInstall string `toml:"pre_install"`
+	// PostDownload runs on the downloaded file before anything is unpacked
+	// or installed ({file}, {asset}; a checkout for source builds): a
+	// non-zero exit stops the install, the old version stays. For checksums,
+	// signatures, whatever checks someone wants.
+	PostDownload string `toml:"post_download"`
+	PostInstall  string `toml:"post_install"`
+	Uninstall    string `toml:"uninstall"`
 }
 
 type MacOS struct {
@@ -161,6 +166,7 @@ func (a *App) HooksFor(keys []string) Hooks {
 			continue
 		}
 		out.PreInstall = or(h.PreInstall, out.PreInstall)
+		out.PostDownload = or(h.PostDownload, out.PostDownload)
 		out.PostInstall = or(h.PostInstall, out.PostInstall)
 		out.Uninstall = or(h.Uninstall, out.Uninstall)
 	}

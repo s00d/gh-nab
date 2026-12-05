@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/s00d/gh-nab/internal/installer"
 	"github.com/s00d/gh-nab/internal/store"
 	"github.com/s00d/gh-nab/internal/ui"
 	"github.com/spf13/cobra"
@@ -39,6 +40,7 @@ func infoCmd() *cobra.Command {
 				{"track", p.Track.String()},
 				{"pinned", pinned},
 				{"bins", strings.Join(p.Bins, ", ")},
+				{"installed", strings.Join(placed(p.Placed), ", ")},
 				{"prefix", ui.Dim.Render(ui.Tilde(paths().Prefix(name, p.SHA)))},
 			}
 			var about [][2]string
@@ -55,7 +57,13 @@ func infoCmd() *cobra.Command {
 			if v := cache.Outdated[name]; v != "" {
 				rows = append(rows, [2]string{"update", ui.NewVer.Render("⬆ " + v)})
 			}
-			ui.KV(rows)
+			var shown [][2]string
+			for _, r := range rows {
+				if r[1] != "" {
+					shown = append(shown, r)
+				}
+			}
+			ui.KV(shown)
 			return nil
 		},
 	}
@@ -65,4 +73,12 @@ func infoCmd() *cobra.Command {
 func installedNames(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 	state, _ := store.LoadState(paths())
 	return sortedNames(state.Pkgs), cobra.ShellCompDirectiveNoFileComp
+}
+
+func placed(rs []store.Receipt) []string {
+	out := make([]string, len(rs))
+	for i, r := range rs {
+		out[i] = ui.Tilde(installer.Describe(r))
+	}
+	return out
 }

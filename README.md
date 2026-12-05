@@ -21,8 +21,7 @@ Updates happen only when you ask.
 
 ```bash
 gh extension install s00d/gh-nab
-gh nab shell-init --write     # put ~/.nab/bin on PATH once
-gh nab add junegunn/fzf       # latest release asset for this OS/arch
+gh nab add junegunn/fzf       # the release file for this OS/arch, no config needed
 ```
 
 ---
@@ -41,6 +40,10 @@ anything once it runs, and extra checks in front of the install only slow down t
 who write and ship software. Read a repo's `nab.toml` before installing it if you don't
 know the author (`gh nab add` of a repo is the same as running its script).
 
+Want checks anyway? Add them yourself: a `post_download` hook runs on the downloaded file
+before anything is installed, and stops the install when it fails
+([example](#hooks-and-variables)).
+
 ---
 
 ## Installation
@@ -49,11 +52,10 @@ You need [`gh`](https://github.com/cli/cli) and `git`.
 
 ```bash
 gh extension install s00d/gh-nab
-gh nab shell-init --write
 ```
 
-`shell-init --write` adds `~/.nab/bin` to your shell rc (zsh, bash, fish) or, on Windows,
-to the user `PATH`. Without `--write` it prints the line so you can place it yourself.
+The first `gh nab add` puts `~/.nab/bin` on your `PATH` (zsh, bash, fish rc, or the user
+`PATH` on Windows); open a new terminal after it.
 
 Update nab itself: `gh extension upgrade nab`.
 
@@ -89,7 +91,7 @@ More: [GitHub CLI manual](https://cli.github.com/manual/),
 | `check [dir \| repo[@ref]]` | `c`, `lint` | check a `nab.toml`: what installs on each platform, mistakes |
 | `init` | | write a `nab.toml` template |
 | `gc` | `clean` | delete old versions and unused caches |
-| `shell-init [-w]` | `sh`, `path` | print or write the PATH line |
+| `shell-init [-w]` | `sh`, `path` | print or write the PATH line (`add` does it on its own) |
 
 `<repo>` is `owner/repo`, `host/owner/repo`, any git URL (`git@…`, `https://gitlab.com/…`,
 `file:///…`) or a local path (`./tool`).
@@ -115,6 +117,35 @@ gh nab p tool                   # keep this version
 Nothing runs in the background and nothing updates by itself. `gh nab outdated` asks each
 repo for its refs (one `git ls-remote`, 8 in parallel) and shows what's newer;
 `gh nab upgrade` installs it. Pinned programs are skipped until `unpin`.
+
+---
+
+## Without nab.toml
+
+Most repos need no config: nab reads the file names of the GitHub release and takes the
+one for your machine.
+
+- **Picks by name**: OS (`darwin`, `macos`, `osx`, `linux`, `windows`, `win64`,
+  `apple-darwin`, `pc-windows-msvc`, …) and arch (`amd64`, `x86_64`, `x64`, `arm64`,
+  `aarch64`, `universal`, …). Files for other systems are skipped, and so are checksums,
+  signatures, sources, debug symbols and other ecosystems' packages. On Apple Silicon and
+  Windows on Arm an x64 build is the fallback (Rosetta, emulation).
+- **Prefers** a plain program over an installer: archive → binary → disk image or
+  AppImage → system installer. musl over glibc builds, MSVC over MinGW, the main program
+  over side ones (`server`, `sdk`, …).
+- **Installs it the way it is meant**:
+
+| File | What nab does | Remove |
+|---|---|---|
+| `tar.gz` `tar.xz` `tar.bz2` `tar.zst` `zip` | unpack, link the programs into `~/.nab/bin` | unlink |
+| a bare binary, `.gz`, `.AppImage` | link it as the program | unlink |
+| `.app` inside a `.dmg` or an archive | copy to `/Applications` (`~/Applications` if not writable) | delete it |
+| `.pkg` | `sudo installer` | delete its files, `pkgutil --forget` |
+| `.msi` | `msiexec /i` | `msiexec /x` |
+| `setup.exe` (NSIS, Inno, WiX, Squirrel) | run silently | its uninstaller from Apps & features |
+| `.deb` / `.rpm` | `apt-get` / `dnf` (or `dpkg`, `zypper`, `rpm`) | the same, `remove` |
+
+`gh nab check owner/repo` shows what each platform would get before you install it.
 
 ---
 
@@ -192,10 +223,25 @@ Commands run with `sh -c` (PowerShell on Windows); set `shell = "bash -c"` to ch
 
 ### Hooks and variables
 
-Hooks: `pre_install`, `post_install`, `uninstall`, per platform like install steps.
+Hooks, per platform like install steps:
+
+| Hook | Runs | Fails |
+|---|---|---|
+| `pre_install` | before anything, in `{prefix}` | install stops |
+| `post_download` | on the downloaded file (`{file}`, `{asset}`), in its folder, before unpacking; in the checkout for source builds | install stops, the old version stays |
+| `post_install` | after the files are in place | install stops |
+| `uninstall` | on `gh nab rm` | warns, removes anyway |
 
 Variables: `{name} {tag} {version} {sha} {os} {arch} {exe} {prefix} {src} {home}
-{old_version}`. Paths may contain spaces: quote them.
+{old_version} {repo}` (`owner/name` on GitHub), plus `{file} {asset}` in `post_download`.
+Paths may contain spaces: quote them.
+
+Checksums or signatures, if you want them:
+
+```toml
+[hooks.unix]
+post_download = "curl -fsSL https://github.com/{repo}/releases/download/{tag}/checksums.txt | grep \" {asset}$\" | shasum -a 256 -c"
+```
 
 ### Several programs in one repo
 
@@ -213,31 +259,22 @@ asset = "server"
 
 ### Desktop apps and installers
 
-Not just command-line tools: set `bins = []` and let the hooks put the app where it
-belongs. Hooks run in your terminal, so `sudo` and installer prompts work.
+Nothing to write: nab puts `.app` bundles, `.pkg`, `.msi`, `setup.exe`, `.deb` and `.rpm`
+where they belong by itself ([see above](#without-nabtoml)). `asset` picks one when the
+release has several (`asset = '\.dmg$'`). To do it your way instead, give the step a
+`run` or a `post_install` hook: then nab leaves the files in `{prefix}` and your commands
+place them. Hooks run in your terminal, so `sudo` and installer prompts work.
 
 ```toml
-bins = []
+bins = []                          # nothing to link into ~/.nab/bin
 
-[install.darwin]                   # Tool-1.2.0.dmg from the release; its Tool.app lands in {prefix}
+[install.darwin]
 asset = '\.dmg$'
 
 [hooks.darwin]
-post_install = "rm -rf /Applications/Tool.app && ditto \"{prefix}/Tool.app\" /Applications/Tool.app"
-uninstall = "rm -rf /Applications/Tool.app"
-
-[install.windows]                  # run the setup from the release silently
-asset = 'setup\.exe$'
-run = ["Get-ChildItem \"{prefix}\\*setup.exe\" | % { Start-Process -Wait $_ -ArgumentList '/S' }"]
-
-[hooks.windows]
-uninstall = "Start-Process -Wait \"$env:LOCALAPPDATA\\Programs\\Tool\\uninstall.exe\" -ArgumentList '/S'"
+post_install = "rm -rf ~/Applications/Tool.app && ditto \"{prefix}/Tool.app\" ~/Applications/Tool.app"
+uninstall = "rm -rf ~/Applications/Tool.app"
 ```
-
-A `.pkg` is the same: `post_install = "sudo installer -pkg \"{prefix}/Tool.pkg\" -target /"`.
-
-Updates work the same way: `gh nab up` builds the new version and runs `post_install`
-again, which replaces the copy in `/Applications`.
 
 ---
 

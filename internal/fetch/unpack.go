@@ -3,21 +3,34 @@ package fetch
 import (
 	"archive/tar"
 	"archive/zip"
+	"compress/bzip2"
 	"compress/gzip"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 )
 
-// Unpack extracts file (named name) into dir by its extension: .tar.gz,
-// .tgz, .tar, .zip, .dmg (macOS). Anything else is a bare binary and is moved in as name.
-func Unpack(file, name, dir string) error {
+// Unpack extracts file (downloaded as name) into dir by its extension:
+// .tar.gz .tgz .tar.bz2 .tbz .tbz2 .tar .zip natively, .tar.xz .txz .tar.zst
+// .tzst through the system tar, .dmg on macOS. A single .gz or .bz2 file and
+// anything else is one program: it lands in dir as bin (or its own name
+// when bin is empty), executable.
+func Unpack(file, name, dir, bin string) error {
 	lower := strings.ToLower(name)
+	has := func(exts ...string) bool {
+		for _, e := range exts {
+			if strings.HasSuffix(lower, e) {
+				return true
+			}
+		}
+		return false
+	}
 	var err error
 	switch {
-	case strings.HasSuffix(lower, ".tar.gz"), strings.HasSuffix(lower, ".tgz"):
+	case has(".tar.gz", ".tgz"):
 		err = withFile(file, func(f *os.File) error {
 			gz, err := gzip.NewReader(f)
 			if err != nil {
@@ -25,19 +38,49 @@ func Unpack(file, name, dir string) error {
 			}
 			return untar(gz, dir)
 		})
-	case strings.HasSuffix(lower, ".tar"):
+	case has(".tar.bz2", ".tbz", ".tbz2"):
+		err = withFile(file, func(f *os.File) error { return untar(bzip2.NewReader(f), dir) })
+	case has(".tar.xz", ".txz", ".tar.zst", ".tzst"):
+		if out, terr := exec.Command("tar", "-xf", file, "-C", dir).CombinedOutput(); terr != nil {
+			err = fmt.Errorf("tar: %v: %s", terr, strings.TrimSpace(string(out)))
+		}
+	case has(".tar"):
 		err = withFile(file, func(f *os.File) error { return untar(f, dir) })
-	case strings.HasSuffix(lower, ".zip"):
+	case has(".zip"):
 		err = unzip(file, dir)
-	case strings.HasSuffix(lower, ".dmg"):
+	case has(".dmg"):
 		err = undmg(file, dir)
+	case has(".gz"):
+		err = withFile(file, func(f *os.File) error {
+			gz, err := gzip.NewReader(f)
+			if err != nil {
+				return err
+			}
+			return writeFile(filepath.Join(dir, single(name, ".gz", bin)), 0o755, gz)
+		})
+	case has(".bz2"):
+		err = withFile(file, func(f *os.File) error {
+			return writeFile(filepath.Join(dir, single(name, ".bz2", bin)), 0o755, bzip2.NewReader(f))
+		})
 	default:
-		return os.Rename(file, filepath.Join(dir, name))
+		dest := filepath.Join(dir, single(name, "", bin))
+		if err := os.Rename(file, dest); err != nil {
+			return err
+		}
+		return os.Chmod(dest, 0o755)
 	}
 	if err != nil {
 		return fmt.Errorf("cannot unpack %s: %w", name, err)
 	}
 	return os.Remove(file)
+}
+
+// single names a one-file download: bin if given, else its own name without ext.
+func single(name, ext, bin string) string {
+	if bin != "" {
+		return bin
+	}
+	return name[:len(name)-len(ext)]
 }
 
 func withFile(path string, fn func(*os.File) error) error {
@@ -121,6 +164,20 @@ func unzip(file, dir string) error {
 		rc, err := f.Open()
 		if err != nil {
 			return err
+		}
+		if f.Mode()&os.ModeSymlink != 0 {
+			// macOS .app bundles keep framework symlinks inside zips.
+			var link []byte
+			if link, err = io.ReadAll(rc); err == nil {
+				if err = os.MkdirAll(filepath.Dir(path), 0o755); err == nil {
+					err = os.Symlink(string(link), path)
+				}
+			}
+			rc.Close()
+			if err != nil {
+				return err
+			}
+			continue
 		}
 		err = writeFile(path, f.Mode(), rc)
 		rc.Close()

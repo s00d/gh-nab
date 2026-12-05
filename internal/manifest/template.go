@@ -26,6 +26,7 @@ bins = ["NAME"]           # files to put on PATH (default: NAME, else every exec
 
 [hooks.default]
 # pre_install = "echo before"
+# post_download = "echo check {file}"   # fails: the install stops, nothing changes
 # post_install = "echo after"
 # uninstall = "echo bye"
 

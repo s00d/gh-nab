@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/s00d/gh-nab/internal/installer"
 	"github.com/s00d/gh-nab/internal/manifest"
 	"github.com/s00d/gh-nab/internal/platform"
 	"github.com/s00d/gh-nab/internal/store"
@@ -33,6 +34,14 @@ func Uninstall(st *store.Store, name string) error {
 					ui.Warn("uninstall hook failed, removing anyway")
 				}
 			}
+		}
+	}
+	if len(pkg.Placed) > 0 {
+		if err := installer.Remove(installer.Here(), pkg.Placed); err != nil {
+			ui.Warn("not everything was uninstalled: " + err.Error())
+		}
+		for _, r := range pkg.Placed {
+			ui.OK("uninstalled " + ui.Bold.Render(ui.Tilde(installer.Describe(r))))
 		}
 	}
 	for _, b := range pkg.Bins {

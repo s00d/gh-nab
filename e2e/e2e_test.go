@@ -73,7 +73,7 @@ func (e *env) commit(dir, manifest string) string {
 
 func (e *env) nab(args ...string) (string, error) {
 	c := exec.Command(bin, args...)
-	c.Env = append(os.Environ(), "NAB_HOME="+e.home, "HOME="+e.root, "NO_COLOR=1")
+	c.Env = append(os.Environ(), "NAB_HOME="+e.home, "HOME="+e.root, "NO_COLOR=1", "SHELL=/bin/zsh")
 	out, err := c.CombinedOutput()
 	return string(out), err
 }
@@ -294,7 +294,7 @@ func TestDesktopAppWithoutBins(t *testing.T) {
 
 	out := e.ok("add", url)
 	contains(t, out, "tool v1.0.0 installed")
-	if strings.Contains(out, "linked") || strings.Contains(out, "not on PATH") {
+	if strings.Contains(out, "linked") || strings.Contains(out, "PATH") {
 		t.Fatal("nothing must be linked:\n" + out)
 	}
 	if got := e.sh(e.root, "cat \""+app+"\""); got != "v1.0.0" {
@@ -334,6 +334,32 @@ func TestCheckManifest(t *testing.T) {
 	contains(t, e.fail("check", e.root), "no nab.toml in")
 }
 
+// post_download sees the file under its own name before anything is
+// installed; a failing check stops the update and keeps the old version.
+func TestPostDownloadCanStopTheInstall(t *testing.T) {
+	e := setup(t)
+	manifest := func(v, text string) string {
+		file := filepath.Join(e.root, "tool-"+v)
+		os.WriteFile(file, []byte("#!/bin/sh\necho "+text+"\n"), 0o644)
+		return "[install.unix]\nurl = \"file://" + file + "\"\n" +
+			"[hooks.default]\npost_download = \"test -f '{asset}' && test '{asset}' = tool-" + v + " && grep -q good \\\"{file}\\\"\"\n"
+	}
+	repo, url := e.repo("tool", manifest("1", "good"))
+	e.sh(repo, "git tag v1.0.0")
+	out := e.ok("add", url)
+	contains(t, out, "post_download passed")
+	if got := e.run("tool"); got != "good" {
+		t.Fatal(got)
+	}
+
+	e.commit(repo, manifest("2", "tampered"))
+	e.sh(repo, "git tag v2.0.0")
+	contains(t, e.fail("up"), "post_download stopped the install, nothing changed")
+	if got := e.run("tool"); got != "good" {
+		t.Fatal("the old version must stay:", got)
+	}
+}
+
 func TestCommitPinAndBinConflict(t *testing.T) {
 	e := setup(t)
 	repo, url := e.repo("hello", hello)
@@ -359,6 +385,20 @@ func TestNoManifestNeedsGitHubRelease(t *testing.T) {
 	_, url = e.repo("refs", hello)
 	contains(t, e.fail("add", url+"@nope"), "not a tag, branch or commit")
 	contains(t, e.fail("rm", "ghost"), "not installed")
+}
+
+func TestFirstAddPutsBinOnPath(t *testing.T) {
+	e := setup(t)
+	repo, url := e.repo("hello", hello)
+	e.sh(repo, "git tag v0.1.0")
+	contains(t, e.ok("add", url), "to PATH in ~/.zshrc")
+	_, url2 := e.repo("hello2", strings.ReplaceAll(hello, "hello", "hello2"))
+	out := e.ok("add", url2)
+	contains(t, out, "open a new terminal to use it")
+	rc, _ := os.ReadFile(filepath.Join(e.root, ".zshrc"))
+	if n := strings.Count(string(rc), "nab/bin"); n != 1 {
+		t.Fatalf("%d lines:\n%s", n, rc)
+	}
 }
 
 func TestShellInitWritesOnce(t *testing.T) {

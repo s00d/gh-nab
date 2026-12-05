@@ -9,6 +9,7 @@ import (
 
 	"github.com/s00d/gh-nab/internal/fetch"
 	"github.com/s00d/gh-nab/internal/gitx"
+	"github.com/s00d/gh-nab/internal/installer"
 	"github.com/s00d/gh-nab/internal/manifest"
 	"github.com/s00d/gh-nab/internal/platform"
 	"github.com/s00d/gh-nab/internal/release"
@@ -27,6 +28,9 @@ type job struct {
 	target      resolve.Target
 	prefix      string
 	oldVersion  string
+	oldPlaced   []store.Receipt // what the replaced version's installers placed
+	sys         installer.System
+	hooks       manifest.Hooks // for this platform, set by build
 }
 
 func (j *job) vars(src string) manifest.Vars {
@@ -35,6 +39,7 @@ func (j *job) vars(src string) manifest.Vars {
 		"name": j.name, "tag": tag, "version": strings.TrimPrefix(tag, "v"), "sha": j.target.SHA,
 		"os": platform.OS, "arch": platform.Arch, "exe": platform.Exe,
 		"prefix": j.prefix, "src": src, "home": j.paths.Home, "old_version": j.oldVersion,
+		"repo": j.repoPath(),
 	}
 }
 
@@ -51,21 +56,23 @@ func (j *job) sh(stage, script, cwd string, vars manifest.Vars) error {
 	return nil
 }
 
-// build runs hooks and the install step into prefix and returns the binaries.
-func (j *job) build() ([]string, error) {
+// build runs hooks and the install step into prefix and returns the
+// binaries to link and what installers placed on the system.
+func (j *job) build() ([]string, []store.Receipt, error) {
 	keys := platform.Keys()
 	step, ok := j.app.StepFor(keys)
 	if !ok {
-		return nil, fmt.Errorf("%s has no [install.*] section for %s (looked for: %s)", store.Manifest, keys[0], strings.Join(keys, ", "))
+		return nil, nil, fmt.Errorf("%s has no [install.*] section for %s (looked for: %s)", store.Manifest, keys[0], strings.Join(keys, ", "))
 	}
 	hooks := j.app.HooksFor(keys)
+	j.hooks = hooks
 	src := j.paths.Build(j.name)
 	vars := j.vars(src)
 	defer platform.RemoveAll(src)
 
 	if hooks.PreInstall != "" {
 		if err := j.sh("pre_install", hooks.PreInstall, j.prefix, vars); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	cwd := j.prefix
@@ -77,24 +84,44 @@ func (j *job) build() ([]string, error) {
 		err = j.fromRelease(step.Asset)
 	case manifest.FromSource:
 		cwd = src
-		err = j.checkout(src)
+		if err = j.checkout(src); err == nil {
+			err = j.postDownload(src, "", vars)
+		}
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, c := range step.Run {
 		if err := j.sh("run", c, cwd, vars); err != nil {
-			return nil, err
+			return nil, nil, err
+		}
+	}
+
+	// Nothing in nab.toml says what to do with installers and app bundles:
+	// put them where they belong.
+	var placed []store.Receipt
+	if len(step.Run) == 0 && hooks.PostInstall == "" && step.Source() != manifest.FromSource && installer.Found(j.sys, j.prefix) {
+		if j.app.MacOS.Enabled() {
+			platform.FixMacOS(j.prefix, nil) // no quarantine on the copies
+		}
+		if placed, err = installer.Place(j.sys, j.prefix, j.oldPlaced); err != nil {
+			return nil, nil, err
+		}
+		for _, r := range placed {
+			ui.OK("installed " + ui.Bold.Render(ui.Tilde(installer.Describe(r))))
 		}
 	}
 
 	bins, err := findBins(j.prefix, j.app.Bins, j.name)
+	if errors.Is(err, errNoBins) && len(placed) > 0 {
+		bins, err = nil, nil // an app or installer, no command-line programs
+	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, b := range bins {
 		if err := platform.MakeExecutable(b); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	if j.app.MacOS.Enabled() {
@@ -104,10 +131,10 @@ func (j *job) build() ([]string, error) {
 	}
 	if hooks.PostInstall != "" {
 		if err := j.sh("post_install", hooks.PostInstall, j.prefix, vars); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return bins, nil
+	return bins, placed, nil
 }
 
 func fileName(u string) string {
@@ -124,14 +151,17 @@ func fileName(u string) string {
 
 func (j *job) download(u string) error {
 	name := fileName(u)
-	tmp := filepath.Join(j.prefix, ".download")
+	tmp, err := j.downloadPath(name)
+	if err != nil {
+		return err
+	}
 	t := ui.Start(name)
 	if err := fetch.Download(u, tmp, t.Progress); err != nil {
 		t.Fail(name)
 		return err
 	}
 	t.Done("downloaded " + ui.Bold.Render(name))
-	return fetch.Unpack(tmp, name, j.prefix)
+	return j.unpack(tmp, name)
 }
 
 func (j *job) fromRelease(pattern string) error {
@@ -148,14 +178,17 @@ func (j *job) fromRelease(pattern string) error {
 	err := ui.Run("looking up release "+j.target.Label, "release "+j.target.Label, func() error {
 		assets, err := release.Assets(repo, j.target.Label)
 		if err == nil {
-			asset, err = release.Pick(assets, platform.OS, platform.Arch, pattern)
+			asset, err = release.Pick(assets, release.Here(), pattern)
 		}
 		return err
 	})
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(j.prefix, ".download")
+	tmp, err := j.downloadPath(asset.Name)
+	if err != nil {
+		return err
+	}
 	t := ui.Start(asset.Name)
 	resp, err := release.Open(repo, asset)
 	if err == nil {
@@ -167,7 +200,7 @@ func (j *job) fromRelease(pattern string) error {
 		return err
 	}
 	t.Done("downloaded " + ui.Bold.Render(asset.Name))
-	return fetch.Unpack(tmp, asset.Name, j.prefix)
+	return j.unpack(tmp, asset.Name)
 }
 
 func (j *job) checkout(src string) error {
@@ -186,3 +219,67 @@ func (j *job) checkout(src string) error {
 }
 
 var errNoBins = errors.New("no executables found")
+
+// downloadPath keeps a download under its own name (checksum lists name
+// files that way), in a dir of its own inside the prefix.
+func (j *job) downloadPath(name string) (string, error) {
+	dir := filepath.Join(j.prefix, ".nab-download")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, name), nil
+}
+
+// unpack runs post_download on the file, then unpacks it into the prefix.
+func (j *job) unpack(file, name string) error {
+	defer os.RemoveAll(filepath.Dir(file))
+	if err := j.postDownload(filepath.Dir(file), file, j.vars("")); err != nil {
+		return err
+	}
+	return fetch.Unpack(file, name, j.prefix, j.binFor(name))
+}
+
+// postDownload runs the post_download hook; failing, it stops the install.
+func (j *job) postDownload(dir, file string, vars manifest.Vars) error {
+	if j.hooks.PostDownload == "" {
+		return nil
+	}
+	v := manifest.Vars{"file": file, "asset": filepath.Base(file)}
+	if file == "" {
+		v["asset"] = ""
+	}
+	for k, val := range vars {
+		v[k] = val
+	}
+	if err := j.sh("post_download", j.hooks.PostDownload, dir, v); err != nil {
+		return fmt.Errorf("post_download stopped the install, nothing changed: %w", err)
+	}
+	ui.OK("post_download passed")
+	return nil
+}
+
+// repoPath is owner/name for a GitHub repo, for {repo}.
+func (j *job) repoPath() string {
+	if r, ok := GitHub(j.url); ok {
+		return r.Owner + "/" + r.Name
+	}
+	return ""
+}
+
+// binFor names a download that is the program itself (a bare binary, an
+// AppImage, a single .gz): the first of bins, else the package name.
+// Archives and installers keep their own names.
+func (j *job) binFor(download string) string {
+	info, ok := release.Classify(download)
+	if ok && (info.Kind.Installer() || info.Kind == release.DMG) {
+		return ""
+	}
+	name := j.name
+	if len(j.app.Bins) > 0 {
+		name = filepath.Base(j.app.Bins[0])
+	}
+	if !strings.HasSuffix(strings.ToLower(name), platform.Exe) {
+		name += platform.Exe
+	}
+	return name
+}

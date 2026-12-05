@@ -62,7 +62,13 @@ var libExt = []string{".so", ".dylib", ".a", ".dll", ".lib", ".sh", ".bat", ".ps
 func executables(prefix string) []string {
 	var out []string
 	_ = filepath.WalkDir(prefix, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || strings.HasPrefix(d.Name(), ".") {
+		if err != nil || strings.HasPrefix(d.Name(), ".") {
+			return nil
+		}
+		if d.IsDir() {
+			if strings.HasSuffix(strings.ToLower(d.Name()), ".app") {
+				return filepath.SkipDir // a macOS bundle runs as a whole, not via bin/
+			}
 			return nil
 		}
 		lower := strings.ToLower(d.Name())

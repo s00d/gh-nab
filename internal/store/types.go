@@ -62,6 +62,17 @@ type Pkg struct {
 
 	Title       string `toml:"title,omitempty"` // from nab.toml, for info
 	Description string `toml:"description,omitempty"`
+
+	Placed []Receipt `toml:"placed,omitempty"` // what installers put on the system
+}
+
+// Receipt records what an installer put on the system, so an update can
+// replace it and remove can take it away.
+type Receipt struct {
+	Kind      string   `toml:"kind"`                // app, pkg, msi, setup, deb, rpm
+	Paths     []string `toml:"paths,omitempty"`     // app bundles placed; the .msi kept for removal
+	IDs       []string `toml:"ids,omitempty"`       // pkg ids, package names, registry keys
+	Uninstall string   `toml:"uninstall,omitempty"` // setup: the quiet uninstall command line
 }
 
 type State struct {

@@ -19,7 +19,7 @@ func TestUnpackDMGCopiesVisibleEntries(t *testing.T) {
 	}
 	dest := filepath.Join(dir, "out")
 	os.MkdirAll(dest, 0o755)
-	if err := Unpack(img, "Tool-1.0.dmg", dest); err != nil {
+	if err := Unpack(img, "Tool-1.0.dmg", dest, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dest, "Tool.app", "Contents", "Info.plist")); err != nil {
