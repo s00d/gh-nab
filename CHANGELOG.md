@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.1 (2026-12-05)
+
+- After the first `add`, nab prints the line that puts `~/.nab/bin` on PATH in the current terminal (a program can't change its parent shell's PATH; new terminals get it from the rc file).
+- Tests: Windows tests that run at the same time use separate registry entries.
+
 ## v0.1.0 (2026-12-05)
 
 First version.

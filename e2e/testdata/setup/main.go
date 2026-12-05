@@ -19,9 +19,13 @@ import (
 // The mark nab looks for to tell an NSIS installer from a plain program.
 const mark = "Nullsoft Install System (nab test stub)"
 
-const key = `Software\Microsoft\Windows\CurrentVersion\Uninstall\NabFixtureTool`
-
-var version = "dev"
+// Set with -ldflags -X: tests that run at the same time need their own
+// registry entries, or one sees the other's install as already there.
+var (
+	version = "dev"
+	entry   = "NabFixtureTool"
+	key     = `Software\Microsoft\Windows\CurrentVersion\Uninstall\` + entry
+)
 
 func main() {
 	if !slices.Contains(os.Args[1:], "/S") {
