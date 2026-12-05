@@ -22,6 +22,7 @@ bins = ["NAME"]           # files to put on PATH (default: NAME, else every exec
 # No prebuilt asset for a platform? Build from source: commands run in {src}
 # (a checkout of the ref), results go to {prefix}.
 # [install.linux-arm64]
+# requires = ["make", "cc"]   # tools it needs, e.g. "go >= 1.22": checked first
 # run = ["make", "cp NAME{exe} \"{prefix}/\""]
 
 [hooks.default]

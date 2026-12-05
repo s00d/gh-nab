@@ -39,10 +39,14 @@ type Manifest struct {
 //     (asset narrows the choice with a regexp).
 //
 // With url or a release asset, `run` executes afterwards inside {prefix}.
+//
+// requires lists tools the step needs on PATH ("make", "go >= 1.22"); nab
+// checks them before anything else and stops with what to install.
 type Step struct {
-	URL   string   `toml:"url"`
-	Asset string   `toml:"asset"`
-	Run   []string `toml:"run"`
+	URL      string   `toml:"url"`
+	Asset    string   `toml:"asset"`
+	Run      []string `toml:"run"`
+	Requires []string `toml:"requires"`
 }
 
 type Source int

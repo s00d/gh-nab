@@ -4,6 +4,7 @@ package resolve
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -61,22 +62,52 @@ func ParseLsRemote(out string) Refs {
 
 func Short(sha string) string { return sha[:min(7, len(sha))] }
 
-func canonical(tag string) string {
-	v := tag
-	if !strings.HasPrefix(v, "v") {
-		v = "v" + v
+// versionRe is a tag's version part: 1, 1.2, 1.2.3, with -prerelease / +build.
+var versionRe = regexp.MustCompile(`^v?(\d+(?:\.\d+){0,2})((?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)$`)
+
+// splitTag returns a tag's family (anything before the version, any form:
+// app-v2.3.1, server-v0.3.5, cli/1.2.0, release-1.0) and its version as
+// canonical semver ("v1.2.0"); ok is false for a tag without a version.
+// The shortest family wins.
+func splitTag(tag string) (family, v string, ok bool) {
+	for i := range len(tag) {
+		m := versionRe.FindStringSubmatch(tag[i:])
+		// With a prefix a bare number is part of a name (python3, gtk4), not a version.
+		if m == nil || i > 0 && !strings.Contains(m[1], ".") {
+			continue
+		}
+		if v = "v" + m[1] + m[2]; semver.IsValid(v) {
+			return tag[:i], v, true
+		}
 	}
-	if semver.IsValid(v) {
-		return v
-	}
-	return ""
+	return "", "", false
 }
 
-// LatestTag is the highest stable semver tag; prereleases only if nothing is stable.
-func LatestTag(r Refs) string {
+// Family is what a tag has before its version: "app-" for app-v2.3.1, ""
+// for v1.2.0 and 1.2.0. Updates stay in the family they started in, so a
+// repo tagging several programs (server-v*, client-v*) doesn't mix them.
+func Family(tag string) string {
+	f, _, _ := splitTag(tag)
+	return f
+}
+
+func canonical(tag string) string {
+	_, v, _ := splitTag(tag)
+	return v
+}
+
+// LatestTag is the highest stable semver tag of a family; prereleases only
+// if it has nothing stable.
+func LatestTag(r Refs, family string) string {
+	return latest(r, func(f string) bool { return f == family })
+}
+
+// latest picks among the tags whose family keep allows; on a tie the plain
+// family wins, then the name.
+func latest(r Refs, keep func(family string) bool) string {
 	var stable, all []string
 	for t := range r.Tags {
-		if v := canonical(t); v != "" {
+		if f, v, ok := splitTag(t); ok && keep(f) {
 			all = append(all, t)
 			if semver.Prerelease(v) == "" {
 				stable = append(stable, t)
@@ -93,6 +124,9 @@ func LatestTag(r Refs) string {
 	sort.Slice(pick, func(i, j int) bool {
 		if c := semver.Compare(canonical(pick[i]), canonical(pick[j])); c != 0 {
 			return c < 0
+		}
+		if fi, fj := Family(pick[i]) == "", Family(pick[j]) == ""; fi != fj {
+			return fj
 		}
 		return pick[i] < pick[j]
 	})
@@ -119,7 +153,7 @@ func Resolve(r Refs, t store.Track) (Target, bool) {
 	case store.Commit:
 		return Target{Label: Short(t.Ref), SHA: t.Ref}, true
 	}
-	if tag := LatestTag(r); tag != "" {
+	if tag := LatestTag(r, t.Ref); tag != "" {
 		return tagTarget(r, tag)
 	}
 	if r.HeadBranch != "" {
@@ -141,7 +175,9 @@ func isHex(s string) bool {
 func TrackFor(r Refs, spec string) (store.Track, error) {
 	switch {
 	case spec == "":
-		return store.Track{Kind: store.Latest}, nil
+		// The family of the highest version of all: a repo tagging app-v2.3.1
+		// after older v2.3.0 tags follows app-v*.
+		return store.Track{Kind: store.Latest, Ref: Family(latest(r, func(string) bool { return true }))}, nil
 	case r.Tags[spec] != "":
 		return store.Track{Kind: store.Tag, Ref: spec}, nil
 	case r.Branches[spec] != "":
@@ -160,5 +196,11 @@ func TrackFor(r Refs, spec string) (store.Track, error) {
 		}
 		return store.Track{}, fmt.Errorf("short sha %q is not the tip of a branch or tag: give the full 40-char sha", spec)
 	}
-	return store.Track{}, fmt.Errorf("%q is not a tag, branch or commit of this repo", spec)
+	// A tag family: @server-v follows the latest server-v* tag.
+	for _, f := range []string{spec, strings.TrimSuffix(spec, "v")} {
+		if LatestTag(r, f) != "" {
+			return store.Track{Kind: store.Latest, Ref: f}, nil
+		}
+	}
+	return store.Track{}, fmt.Errorf("%q is not a tag, branch, commit or tag prefix of this repo", spec)
 }

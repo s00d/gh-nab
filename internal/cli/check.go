@@ -197,6 +197,11 @@ func (c *checked) app(a *manifest.App, name string) {
 	if a.Shell != "" {
 		rows = append(rows, [2]string{"shell", a.Shell})
 	}
+	for _, k := range sortedNames(a.Install) {
+		if r := a.Install[k].Requires; len(r) > 0 {
+			rows = append(rows, [2]string{"requires", strings.Join(r, ", ") + ui.Dim.Render(" ("+k+")")})
+		}
+	}
 	for _, h := range hookSections(a) {
 		rows = append(rows, h)
 	}
@@ -214,6 +219,19 @@ func (c *checked) app(a *manifest.App, name string) {
 		table = append(table, append([]string{label}, c.source(a, t[0], t[1])...))
 	}
 	ui.Table([]string{"PLATFORM", "SOURCE", "FROM"}, table)
+
+	// Only this machine can be looked at; a missing tool is the user's to
+	// install, not a mistake in the manifest.
+	if step, ok := a.StepFor(platform.Keys()); ok && len(step.Requires) > 0 {
+		if missing, err := manifest.Missing(step.Requires, install.System); err == nil {
+			if len(missing) == 0 {
+				ui.OK("this machine has what it requires")
+			}
+			for _, m := range missing {
+				ui.Warn("this machine needs " + m)
+			}
+		}
+	}
 }
 
 // source tells where an app's files come from on goos/goarch.

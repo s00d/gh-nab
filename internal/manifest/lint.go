@@ -50,6 +50,11 @@ func (a App) lint(at string) []string {
 				out = append(out, fmt.Sprintf("[%sinstall.%s]: url is set, so asset is ignored", at, k))
 			}
 		}
+		for _, r := range s.Requires {
+			if _, err := ParseRequire(r); err != nil {
+				out = append(out, fmt.Sprintf("[%sinstall.%s] %v", at, k, err))
+			}
+		}
 		for i, c := range s.Run {
 			if strings.TrimSpace(c) == "" {
 				out = append(out, fmt.Sprintf("[%sinstall.%s] run[%d] is empty", at, k, i))

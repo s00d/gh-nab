@@ -78,7 +78,7 @@ func unpinCmd() *cobra.Command {
 			}
 			p.Pinned = false
 			if p.Track.Fixed() {
-				p.Track = store.Track{Kind: store.Latest}
+				p.Track = store.Track{Kind: store.Latest, Ref: resolve.Family(p.Version)}
 			}
 			st.State.Pkgs[name] = p
 			if err := st.Save(); err != nil {

@@ -9,7 +9,7 @@ import (
 type TrackKind string
 
 const (
-	Latest TrackKind = "latest" // highest semver tag, or the default branch
+	Latest TrackKind = "latest" // highest semver tag of the family in Ref ("app-" for app-v*), or the default branch
 	Branch TrackKind = "branch"
 	Tag    TrackKind = "tag"
 	Commit TrackKind = "commit"
@@ -24,10 +24,14 @@ type Track struct {
 func (t Track) Fixed() bool { return t.Kind == Tag || t.Kind == Commit }
 
 func (t Track) String() string {
-	if t.Kind == Latest || t.Kind == "" {
+	kind := t.Kind
+	if kind == "" {
+		kind = Latest
+	}
+	if kind == Latest && t.Ref == "" {
 		return string(Latest)
 	}
-	return string(t.Kind) + ":" + t.Ref
+	return string(kind) + ":" + t.Ref
 }
 
 func ParseTrack(s string) (Track, error) {
@@ -36,7 +40,7 @@ func ParseTrack(s string) (Track, error) {
 	}
 	kind, ref, ok := strings.Cut(s, ":")
 	switch TrackKind(kind) {
-	case Branch, Tag, Commit:
+	case Latest, Branch, Tag, Commit:
 		if ok && ref != "" {
 			return Track{Kind: TrackKind(kind), Ref: ref}, nil
 		}

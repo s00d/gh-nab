@@ -121,7 +121,7 @@ func TestLint(t *testing.T) {
 	if p := good.Lint(); len(p) != 0 || good.Title != "T" || good.Description != "d" {
 		t.Fatal(p, good.Title, good.Description)
 	}
-	bad, err := Parse("[apps.cli.install.macos-x86_64]\nasset = \"(\"\nurl = \"u\"\n[apps.cli.hooks.mac]\nuninstall = \"x\"\n[apps.gui.install.default]\nrun = [\" \"]\n")
+	bad, err := Parse("[apps.cli.install.macos-x86_64]\nasset = \"(\"\nurl = \"u\"\n[apps.cli.hooks.mac]\nuninstall = \"x\"\n[apps.gui.install.default]\nrun = [\" \"]\nrequires = [\"go >=\"]\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +130,7 @@ func TestLint(t *testing.T) {
 		"[apps.cli.install.macos-x86_64] asset is not a regexp",
 		"[apps.cli.install.macos-x86_64]: url is set, so asset is ignored",
 		`[apps.cli.hooks.mac]: unknown platform, did you mean "darwin"?`,
+		`[apps.gui.install.default] requires "go >=": want a tool name`,
 		"[apps.gui.install.default] run[0] is empty",
 	}
 	got := bad.Lint()

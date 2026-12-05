@@ -383,7 +383,7 @@ func TestNoManifestNeedsGitHubRelease(t *testing.T) {
 	_, url := e.repo("winonly", "[install.windows]\nrun = [\"x\"]\n")
 	contains(t, e.fail("add", url), "no [install.*] section")
 	_, url = e.repo("refs", hello)
-	contains(t, e.fail("add", url+"@nope"), "not a tag, branch or commit")
+	contains(t, e.fail("add", url+"@nope"), "not a tag, branch, commit")
 	contains(t, e.fail("rm", "ghost"), "not installed")
 }
 
@@ -416,5 +416,30 @@ func TestShellInitWritesOnce(t *testing.T) {
 	rc, _ := os.ReadFile(filepath.Join(e.root, ".zshrc"))
 	if n := strings.Count(string(rc), "nab/bin"); n != 1 {
 		t.Fatalf("%d lines:\n%s", n, rc)
+	}
+}
+
+// requires is checked before anything runs; every missing tool is listed.
+func TestRequiresStopsBeforeBuilding(t *testing.T) {
+	e := setup(t)
+	needs := func(reqs string) string {
+		return strings.Replace(hello, "[install.unix]\n", "[install.unix]\nrequires = ["+reqs+"]\n", 1)
+	}
+	dir, url := e.repo("hello", needs(`"git >= 1", "nab-no-such-tool", "git >= 999"`))
+	e.sh(dir, "git tag v0.1.0")
+	out := e.fail("add", url)
+	contains(t, out, "install these first")
+	contains(t, out, "nab-no-such-tool (not found)")
+	contains(t, out, "git >= 999 (found ")
+	if strings.Contains(out, "git >= 1 ") || strings.Contains(out, "test -f nab.toml") {
+		t.Fatalf("only what's missing, and nothing ran:\n%s", out)
+	}
+	contains(t, e.ok("check", dir), "this machine needs nab-no-such-tool (not found)")
+
+	e.commit(dir, needs(`"git >= 1", "sh"`))
+	e.sh(dir, "git tag v0.2.0")
+	contains(t, e.ok("add", url), "requires git >= 1, sh")
+	if got := e.run("hello"); got != "hello v0.2.0" {
+		t.Fatal(got)
 	}
 }

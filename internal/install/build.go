@@ -64,6 +64,9 @@ func (j *job) build() ([]string, []store.Receipt, error) {
 	if !ok {
 		return nil, nil, fmt.Errorf("%s has no [install.*] section for %s (looked for: %s)", store.Manifest, keys[0], strings.Join(keys, ", "))
 	}
+	if err := checkRequires(step.Requires); err != nil {
+		return nil, nil, err
+	}
 	hooks := j.app.HooksFor(keys)
 	j.hooks = hooks
 	src := j.paths.Build(j.name)
@@ -135,6 +138,26 @@ func (j *job) build() ([]string, []store.Receipt, error) {
 		}
 	}
 	return bins, placed, nil
+}
+
+// System looks at this machine for `requires`.
+var System = manifest.Probe{Has: platform.HasTool, Version: platform.ToolVersion}
+
+// checkRequires stops the install before anything runs when tools are
+// missing, listing all of them.
+func checkRequires(reqs []string) error {
+	if len(reqs) == 0 {
+		return nil
+	}
+	missing, err := manifest.Missing(reqs, System)
+	if err != nil {
+		return err
+	}
+	if len(missing) == 0 {
+		ui.OK("requires " + strings.Join(reqs, ", "))
+		return nil
+	}
+	return fmt.Errorf("install these first, then run it again:\n    %s", strings.Join(missing, "\n    "))
 }
 
 func fileName(u string) string {

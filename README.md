@@ -80,7 +80,7 @@ More: [GitHub CLI manual](https://cli.github.com/manual/),
 
 | Command | Aliases | What it does |
 |---|---|---|
-| `add <repo>[@ref]` | `a`, `i`, `install` | install; `@tag`, `@branch` or `@sha`; `-a app` for multi-app repos; `-f` reinstall |
+| `add <repo>[@ref]` | `a`, `i`, `install` | install; `@tag`, `@branch`, `@sha` or `@tag-prefix`; `-a app` for multi-app repos; `-f` reinstall |
 | `remove <name>...` | `rm`, `r`, `uninstall` | uninstall (runs the `uninstall` hook) |
 | `list` | `ls`, `l` | installed programs (tab-separated when piped) |
 | `outdated` | `o`, `od` | check every repo for updates |
@@ -100,6 +100,7 @@ More: [GitHub CLI manual](https://cli.github.com/manual/),
 gh nab a s00d/tool              # latest tag
 gh nab a s00d/tool@main         # follow a branch
 gh nab a s00d/tool@v1.2.0       # pinned tag
+gh nab a s00d/suite@server-v    # latest server-v* tag
 gh nab a s00d/suite -a cli      # one program of a multi-app repo
 gh nab o && gh nab up           # see what's new, then update
 gh nab p tool                   # keep this version
@@ -110,7 +111,10 @@ gh nab p tool                   # keep this version
 ## Versions and updates
 
 - no `@ref`: the highest semver tag (stable first, prereleases only if there's nothing else),
-  or the default branch if the repo has no tags;
+  or the default branch if the repo has no tags. Tags may have any prefix (`app-v2.3.1`,
+  `server-v0.3.5`, `cli/1.2.0`); updates stay with the prefix they started with, so a repo
+  tagging several programs doesn't mix them;
+- `@prefix`: the latest tag with that prefix, e.g. `@server-v`;
 - `@branch`: follows the branch, every new commit is an update;
 - `@tag` / `@sha`: pinned.
 
@@ -166,6 +170,7 @@ bins = ["tool"]                    # default: the repo name, else every executab
 asset = "universal"
 
 [install.linux-arm64]              # no prebuilt asset: build from source
+requires = ["go >= 1.22", "make"]  # checked first; missing ones are listed
 run = ["make", "cp tool{exe} \"{prefix}/\""]
 
 [hooks.default]
@@ -211,9 +216,22 @@ regexps and ignored keys are reported, and the exit code is 1, so it fits in CI.
 Downloads are unpacked by type: `tar.gz`, `tgz`, `tar`, `zip`, `dmg` (macOS); anything
 else is kept as is.
 
+`requires` lists the tools a step needs on PATH, with a version if it matters:
+`"make"`, `"go >= 1.22"`, `"node < 23"`, `"python3 = 3.12"` (any 3.12.x). nab checks them
+before anything is downloaded or run and, if something is missing or too old, stops with
+the list of what to install:
+
+```
+✗ error: install these first, then run it again:
+    go >= 1.22 (found 1.21.3)
+    cmake (not found)
+```
+
+The version is read from `<tool> --version` (or `version`, `-version`). `check` shows
+what this machine lacks.
+
 Build results go to `{prefix}`; the programs found there are linked into `~/.nab/bin`
-(`bins = []` links nothing). Installers (`.dmg`, `.pkg`, `.msi`, `.deb`, `.AppImage`, …)
-are picked from a release only when `asset` asks for them.
+(`bins = []` links nothing).
 
 ### Platforms
 
