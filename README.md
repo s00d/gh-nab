@@ -86,6 +86,7 @@ More: [GitHub CLI manual](https://cli.github.com/manual/),
 | `pin <name> [ref]` | `p` | freeze, optionally at another tag, branch or sha |
 | `unpin <name>` | `un`, `pu` | follow updates again |
 | `info <name>` | `show`, `s` | details |
+| `check [dir \| repo[@ref]]` | `c`, `lint` | check a `nab.toml`: what installs on each platform, mistakes |
 | `init` | | write a `nab.toml` template |
 | `gc` | `clean` | delete old versions and unused caches |
 | `shell-init [-w]` | `sh`, `path` | print or write the PATH line |
@@ -124,6 +125,8 @@ and architecture (an error if the repo has none). With it a repo can do anything
 `gh nab init` writes a commented template.
 
 ```toml
+title = "Tool"                     # shown by `check` and `info`
+description = "Does one thing well"
 bins = ["tool"]                    # default: the repo name, else every executable
 
 [install.default]                  # GitHub release of the tag: the asset for this OS/arch
@@ -141,6 +144,29 @@ uninstall = "rm -rf ~/.tool"
 
 [macos]
 fix_sign = true                    # strip quarantine, ad-hoc sign unsigned binaries
+```
+
+### Check it
+
+`gh nab check` reads `./nab.toml` and shows, per platform, where the files come from;
+`gh nab check owner/repo[@ref]` does the same for a published tag and matches its real
+GitHub release assets. Typos like `[install.macos]` (Go says `darwin`), bad `asset`
+regexps and ignored keys are reported, and the exit code is 1, so it fits in CI.
+
+```
+ tool  v1.1.0
+       title  Tool
+       about  Does one thing well
+        bins  tool
+╭────────────────┬─────────┬────────────────────────────────╮
+│ PLATFORM       │ SOURCE  │ FROM                           │
+├────────────────┼─────────┼────────────────────────────────┤
+│ darwin-arm64 ● │ release │ tool_1.1.0_darwin_arm64.tar.gz │
+│ linux-amd64    │ release │ tool_1.1.0_linux_x86_64.tar.gz │
+│ linux-arm64    │ build   │ $ make (+1)                    │
+│ windows-amd64  │ release │ tool-1.1.0-windows-x64.zip     │
+╰────────────────┴─────────┴────────────────────────────────╯
+✔ nab.toml is valid
 ```
 
 ### Install steps

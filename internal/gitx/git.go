@@ -35,6 +35,8 @@ func (c cmd) command(args ...string) *exec.Cmd {
 	if c.repo != "" {
 		args = append([]string{"-C", c.repo}, args...)
 	}
+	// Windows: object paths under a deep NAB_HOME pass MAX_PATH (260).
+	args = append([]string{"-c", "core.longpaths=true"}, args...)
 	x := exec.Command("git", args...)
 	// Never hang on a credentials prompt: nab drives git non-interactively.
 	x.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")

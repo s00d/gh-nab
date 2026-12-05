@@ -1,6 +1,9 @@
 package manifest
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 var keys = []string{"darwin-arm64", "darwin", "unix", "default"}
 
@@ -107,5 +110,35 @@ run = ["make server"]
 	}
 	if _, err := Parse("bins = [\"x\"]\n[apps.a]\n"); err == nil {
 		t.Fatal("mixing top-level bins with apps must fail")
+	}
+}
+
+func TestLint(t *testing.T) {
+	good, err := Parse("title = \"T\"\ndescription = \"d\"\n[install.darwin-arm64]\nasset = 'x\\.dmg$'\n[install.unix]\nrun = [\"make\"]\n[hooks.windows]\nuninstall = \"x\"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := good.Lint(); len(p) != 0 || good.Title != "T" || good.Description != "d" {
+		t.Fatal(p, good.Title, good.Description)
+	}
+	bad, err := Parse("[apps.cli.install.macos-x86_64]\nasset = \"(\"\nurl = \"u\"\n[apps.cli.hooks.mac]\nuninstall = \"x\"\n[apps.gui.install.default]\nrun = [\" \"]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`[apps.cli.install.macos-x86_64]: unknown platform, did you mean "darwin-amd64"?`,
+		"[apps.cli.install.macos-x86_64] asset is not a regexp",
+		"[apps.cli.install.macos-x86_64]: url is set, so asset is ignored",
+		`[apps.cli.hooks.mac]: unknown platform, did you mean "darwin"?`,
+		"[apps.gui.install.default] run[0] is empty",
+	}
+	got := bad.Lint()
+	if len(got) != len(want) {
+		t.Fatalf("got %q", got)
+	}
+	for i, w := range want {
+		if !strings.HasPrefix(got[i], w) {
+			t.Errorf("%d: got %q, want %q", i, got[i], w)
+		}
 	}
 }

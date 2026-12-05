@@ -115,7 +115,8 @@ func Install(st *store.Store, req Request, refs *resolve.Refs) (Outcome, error) 
 	if err != nil {
 		return Outcome{}, err
 	}
-	st.State.Pkgs[name] = store.Pkg{URL: req.URL, App: req.App, Track: req.Track, Pinned: req.Pinned, Version: target.Label, SHA: target.SHA, Bins: names}
+	st.State.Pkgs[name] = store.Pkg{URL: req.URL, App: req.App, Track: req.Track, Pinned: req.Pinned, Version: target.Label, SHA: target.SHA, Bins: names,
+		Title: app.Title, Description: app.Description}
 	delete(st.Cache.Outdated, name)
 	return Outcome{Name: name, Version: target.Label, Installed: true}, st.Save()
 }

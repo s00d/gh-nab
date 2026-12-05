@@ -21,12 +21,22 @@ const (
 var Exe = map[bool]string{true: ".exe", false: ""}[OS == "windows"]
 
 // Keys are the manifest section keys, most specific first.
-func Keys() []string {
+func Keys() []string { return KeysFor(OS, Arch) }
+
+// KeysFor lists the manifest sections for goos/goarch, most specific first.
+func KeysFor(goos, goarch string) []string {
 	family := "unix"
-	if OS == "windows" {
+	if goos == "windows" {
 		family = "windows"
 	}
-	return []string{OS + "-" + Arch, OS, family, "default"}
+	return []string{goos + "-" + goarch, goos, family, "default"}
+}
+
+// Targets are the platforms nab ships for and `check` reports on.
+var Targets = [][2]string{
+	{"darwin", "arm64"}, {"darwin", "amd64"},
+	{"linux", "amd64"}, {"linux", "arm64"},
+	{"windows", "amd64"}, {"windows", "arm64"},
 }
 
 // Shell runs script through the manifest's shell or the platform default.

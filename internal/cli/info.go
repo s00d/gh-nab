@@ -41,6 +41,14 @@ func infoCmd() *cobra.Command {
 				{"bins", strings.Join(p.Bins, ", ")},
 				{"prefix", ui.Dim.Render(ui.Tilde(paths().Prefix(name, p.SHA)))},
 			}
+			var about [][2]string
+			if p.Title != "" {
+				about = append(about, [2]string{"title", ui.Bold.Render(p.Title)})
+			}
+			if p.Description != "" {
+				about = append(about, [2]string{"about", p.Description})
+			}
+			rows = append(rows[:1], append(about, rows[1:]...)...)
 			if p.App != "" {
 				rows = append(rows[:1], append([][2]string{{"app", p.App}}, rows[1:]...)...)
 			}

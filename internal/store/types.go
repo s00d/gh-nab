@@ -59,6 +59,9 @@ type Pkg struct {
 	Version string   `toml:"version"` // tag name or branch@sha7
 	SHA     string   `toml:"sha"`
 	Bins    []string `toml:"bins"` // file names linked into bin/
+
+	Title       string `toml:"title,omitempty"` // from nab.toml, for info
+	Description string `toml:"description,omitempty"`
 }
 
 type State struct {

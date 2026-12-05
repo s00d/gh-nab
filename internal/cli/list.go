@@ -54,7 +54,7 @@ func listCmd() *cobra.Command {
 	}
 }
 
-func sortedNames(m map[string]store.Pkg) []string {
+func sortedNames[V any](m map[string]V) []string {
 	names := make([]string, 0, len(m))
 	for n := range m {
 		names = append(names, n)

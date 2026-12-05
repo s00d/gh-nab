@@ -4,7 +4,10 @@ import "strings"
 
 const template = `# nab.toml: how to install this repo with ` + "`gh nab add OWNER/NAME`" + `
 # Without this file nab installs the GitHub release asset that fits the machine.
+# Check it with "gh nab check": what installs on each platform, and mistakes.
 # name = "NAME"           # default: repo name
+title = "NAME"
+description = "What NAME does, in one line"
 bins = ["NAME"]           # files to put on PATH (default: NAME, else every executable)
 
 # The most specific section wins: <os>-<arch>, <os>, unix | windows, default.

@@ -3,6 +3,8 @@
 package store
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,7 +46,8 @@ func (p Paths) Prefix(name, sha string) string {
 	return filepath.Join(p.PkgRoot(name), sha[:min(12, len(sha))])
 }
 
-// RepoDirName turns a git URL into a safe directory name.
+// RepoDirName turns a git URL into a safe directory name, kept short
+// (Windows paths stop at 260 chars): a long one keeps its tail plus a hash.
 func RepoDirName(url string) string {
 	var b strings.Builder
 	for _, r := range url {
@@ -54,5 +57,10 @@ func RepoDirName(url string) string {
 			b.WriteByte('_')
 		}
 	}
-	return b.String() + ".git"
+	name := b.String()
+	if len(name) > 48 {
+		sum := sha256.Sum256([]byte(url))
+		name = name[len(name)-40:] + "-" + hex.EncodeToString(sum[:4])
+	}
+	return name + ".git"
 }

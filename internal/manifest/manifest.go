@@ -16,12 +16,14 @@ import (
 
 // App is one installable program.
 type App struct {
-	Name    string           `toml:"name"`
-	Bins    []string         `toml:"bins"`  // files to link into bin/; default: name, else all executables
-	Shell   string           `toml:"shell"` // e.g. "bash -c"; default sh -c / powershell
-	Install map[string]Step  `toml:"install"`
-	Hooks   map[string]Hooks `toml:"hooks"`
-	MacOS   MacOS            `toml:"macos"`
+	Name        string           `toml:"name"`
+	Title       string           `toml:"title"`       // display name, e.g. "Tool Desktop"
+	Description string           `toml:"description"` // one line: what it is
+	Bins        []string         `toml:"bins"`        // files to link into bin/; default: name, else all executables
+	Shell       string           `toml:"shell"`       // e.g. "bash -c"; default sh -c / powershell
+	Install     map[string]Step  `toml:"install"`
+	Hooks       map[string]Hooks `toml:"hooks"`
+	MacOS       MacOS            `toml:"macos"`
 }
 
 type Manifest struct {

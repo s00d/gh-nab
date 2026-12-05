@@ -90,8 +90,12 @@ func Table(headers []string, rows [][]string) {
 
 // KV prints aligned key/value lines to stdout.
 func KV(pairs [][2]string) {
+	w := 0
 	for _, p := range pairs {
-		lipgloss.Println(Dim.Render(fmt.Sprintf("%10s", p[0])) + "  " + p[1])
+		w = max(w, len(p[0]))
+	}
+	for _, p := range pairs {
+		lipgloss.Println(Dim.Render(fmt.Sprintf("%*s", w, p[0])) + "  " + p[1])
 	}
 }
 

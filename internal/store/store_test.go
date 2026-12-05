@@ -1,6 +1,9 @@
 package store
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestTrackRoundtrip(t *testing.T) {
 	for _, tr := range []Track{{Kind: Latest}, {Branch, "feature/x"}, {Tag, "v1.0.0"}, {Commit, "abc"}} {
@@ -49,4 +52,16 @@ func TestOpenWaitsForTheLock(t *testing.T) {
 	}
 	first.Close()
 	(<-opened).Close()
+}
+
+func TestRepoDirNameStaysShort(t *testing.T) {
+	short := RepoDirName("https://github.com/s00d/gh-nab.git")
+	if short != "https___github.com_s00d_gh-nab.git.git" {
+		t.Fatal(short)
+	}
+	a := RepoDirName("C:\\Users\\runner\\AppData\\Local\\Temp\\Test123\\001\\with space\\tool")
+	b := RepoDirName("C:\\Users\\runner\\AppData\\Local\\Temp\\Test456\\001\\with space\\tool")
+	if len(a) > 53 || a == b || !strings.HasSuffix(a, ".git") {
+		t.Fatalf("%q %q", a, b)
+	}
 }

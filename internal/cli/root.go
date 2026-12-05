@@ -37,7 +37,7 @@ func newRoot() *cobra.Command {
 		},
 	}
 	root.AddCommand(addCmd(), removeCmd(), listCmd(), upgradeCmd(), outdatedCmd(), pinCmd(), unpinCmd(),
-		infoCmd(), initCmd(), gcCmd(), shellInitCmd())
+		infoCmd(), checkCmd(), initCmd(), gcCmd(), shellInitCmd())
 	return root
 }
 

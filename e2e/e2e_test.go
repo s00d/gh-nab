@@ -312,6 +312,28 @@ func TestDesktopAppWithoutBins(t *testing.T) {
 	}
 }
 
+func TestCheckManifest(t *testing.T) {
+	e := setup(t)
+	dir, url := e.repo("tool", "title = \"Tool\"\ndescription = \"Does things\"\n"+desktop)
+	e.sh(dir, "git tag v1.0.0")
+
+	out := e.ok("check", dir)
+	contains(t, out, "Tool")
+	contains(t, out, "Does things")
+	contains(t, out, "none: hooks place the app")
+	contains(t, out, "nab.toml is valid")
+	contains(t, e.ok("c", url+"@v1.0.0"), "v1.0.0")
+
+	e.ok("add", url)
+	contains(t, e.ok("info", "tool"), "Does things")
+
+	os.WriteFile(filepath.Join(dir, "nab.toml"), []byte("[install.macos]\nrun = [\"make\"]\n"), 0o644)
+	out = e.fail("check", dir)
+	contains(t, out, `did you mean "darwin"?`)
+	contains(t, out, "1 problem in nab.toml")
+	contains(t, e.fail("check", e.root), "no nab.toml in")
+}
+
 func TestCommitPinAndBinConflict(t *testing.T) {
 	e := setup(t)
 	repo, url := e.repo("hello", hello)
