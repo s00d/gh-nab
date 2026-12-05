@@ -27,7 +27,7 @@ func TestParseRequire(t *testing.T) {
 
 func TestFindVersion(t *testing.T) {
 	for out, want := range map[string]string{
-		"go version go1.22.3 darwin/arm64": "1.22.3",
+		"go version go1.22.3 darwin/arm64":    "1.22.3",
 		"cmake version 3.29.2\n\nCMake suite": "3.29.2",
 		"GNU Make 4.4.1\nBuilt for x":         "4.4.1",
 		"v20.11.0":                            "20.11.0",
