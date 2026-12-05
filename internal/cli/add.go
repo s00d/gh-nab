@@ -1,0 +1,107 @@
+package cli
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/cli/go-gh/v2/pkg/prompter"
+	"github.com/s00d/gh-nab/internal/gitx"
+	"github.com/s00d/gh-nab/internal/install"
+	"github.com/s00d/gh-nab/internal/manifest"
+	"github.com/s00d/gh-nab/internal/resolve"
+	"github.com/s00d/gh-nab/internal/store"
+	"github.com/s00d/gh-nab/internal/ui"
+	"github.com/spf13/cobra"
+)
+
+func addCmd() *cobra.Command {
+	var apps []string
+	var force bool
+	cmd := &cobra.Command{
+		Use:     "add <owner/repo | git-url>[@tag|@branch|@sha]",
+		Aliases: []string{"a", "i", "install"},
+		Short:   "Install a program from a repo",
+		Example: "  gh nab add junegunn/fzf\n  gh nab add me/tool@beta\n  gh nab add me/tools -a cli -a server\n  gh nab add https://gitlab.com/me/tool.git@v1.2.0",
+		Args:    cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			url, spec := install.ParseSource(args[0])
+			st, err := open()
+			if err != nil {
+				return err
+			}
+			defer st.Close()
+			var refs resolve.Refs
+			err = ui.Run("checking "+url, "found "+ui.Bold.Render(install.RepoName(url))+" "+ui.Dim.Render(url), func() (err error) {
+				refs, err = gitx.LsRemote(url)
+				return err
+			})
+			if err != nil {
+				return err
+			}
+			track, err := resolve.TrackFor(refs, spec)
+			if err != nil {
+				return err
+			}
+			if len(apps) == 0 {
+				apps = []string{""}
+			}
+			return addApps(st, install.Request{URL: url, Track: track, Pinned: track.Fixed(), Force: force}, refs, apps)
+		},
+	}
+	cmd.Flags().StringArrayVarP(&apps, "app", "a", nil, "app to install from a multi-app repo (repeatable)")
+	cmd.Flags().BoolVarP(&force, "force", "f", false, "reinstall even if this version is installed")
+	return cmd
+}
+
+func addApps(st *store.Store, req install.Request, refs resolve.Refs, apps []string) error {
+	var installed bool
+	for _, app := range apps {
+		req.App = app
+		out, err := install.Install(st, req, &refs)
+		var pick manifest.ErrPickApp
+		if errors.As(err, &pick) && ui.Interactive {
+			chosen, perr := pickApps(pick.Apps)
+			if perr != nil {
+				return perr
+			}
+			return addApps(st, req, refs, chosen)
+		}
+		if err != nil {
+			return err
+		}
+		installed = installed || out.Installed
+		ui.Done(out.String())
+	}
+	if installed {
+		pathHint(st.Paths)
+	}
+	return nil
+}
+
+func pickApps(options []string) ([]string, error) {
+	p := prompter.New(os.Stdin, os.Stdout, os.Stderr)
+	idx, err := p.MultiSelect("This repo has several apps. Which ones?", nil, options)
+	if err != nil {
+		return nil, err
+	}
+	if len(idx) == 0 {
+		return nil, errors.New("nothing chosen")
+	}
+	chosen := make([]string, len(idx))
+	for i, k := range idx {
+		chosen[i] = options[k]
+	}
+	return chosen, nil
+}
+
+func onPath(p store.Paths) bool {
+	return slices.Contains(filepath.SplitList(os.Getenv("PATH")), p.Bin())
+}
+
+func pathHint(p store.Paths) {
+	if !onPath(p) {
+		ui.Warn(p.Bin() + " is not on PATH: run `gh nab shell-init --write`")
+	}
+}

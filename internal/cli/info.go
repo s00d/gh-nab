@@ -1,0 +1,60 @@
+package cli
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/s00d/gh-nab/internal/store"
+	"github.com/s00d/gh-nab/internal/ui"
+	"github.com/spf13/cobra"
+)
+
+func infoCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:               "info <name>",
+		Aliases:           []string{"show", "s"},
+		Short:             "Show details of an installed program",
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: installedNames,
+		RunE: func(_ *cobra.Command, args []string) error {
+			name := args[0]
+			state, err := store.LoadState(paths())
+			if err != nil {
+				return err
+			}
+			cache, _ := store.LoadCache(paths())
+			p, ok := state.Pkgs[name]
+			if !ok {
+				return fmt.Errorf("%q is not installed", name)
+			}
+			pinned := "no"
+			if p.Pinned {
+				pinned = ui.Cyan.Render("yes")
+			}
+			rows := [][2]string{
+				{"name", ui.Bold.Render(name)},
+				{"version", ui.Version.Render(p.Version)},
+				{"commit", ui.Dim.Render(p.SHA)},
+				{"source", p.URL},
+				{"track", p.Track.String()},
+				{"pinned", pinned},
+				{"bins", strings.Join(p.Bins, ", ")},
+				{"prefix", ui.Dim.Render(paths().Prefix(name, p.SHA))},
+			}
+			if p.App != "" {
+				rows = append(rows[:1], append([][2]string{{"app", p.App}}, rows[1:]...)...)
+			}
+			if v := cache.Outdated[name]; v != "" {
+				rows = append(rows, [2]string{"update", ui.NewVer.Render("⬆ " + v)})
+			}
+			ui.KV(rows)
+			return nil
+		},
+	}
+}
+
+// installedNames completes program names for shell completion.
+func installedNames(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+	state, _ := store.LoadState(paths())
+	return sortedNames(state.Pkgs), cobra.ShellCompDirectiveNoFileComp
+}
