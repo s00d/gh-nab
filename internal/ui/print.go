@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"sort"
 	"strings"
 	"sync"
 
@@ -43,7 +42,7 @@ func Error(msg string) {
 
 // Cmd shows a command that is about to run.
 func Cmd(stage, cmd string) {
-	errln("  " + Accent.Render("$") + " " + Dim.Render(stage+":") + " " + cmd)
+	errln("  " + Accent.Render("$") + " " + Dim.Render(stage+":") + " " + tildeAll(cmd))
 }
 
 // Output prefixes every line a command prints with a dim gutter.
@@ -67,23 +66,6 @@ func (g *gutter) Write(p []byte) (int, error) {
 	}
 	lipgloss.Fprint(os.Stderr, b.String())
 	return len(p), nil
-}
-
-// Banner announces available updates in a box.
-func Banner(outdated map[string]string, hint string) {
-	names := make([]string, 0, len(outdated))
-	for n := range outdated {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	items := make([]string, len(names))
-	for i, n := range names {
-		items[i] = Bold.Render(n) + " " + NewVer.Render(outdated[n])
-	}
-	title := fmt.Sprintf("%s %s", iconUp, Yellow.Bold(true).Render(fmt.Sprintf("%d update(s) available", len(names))))
-	body := title + "\n" + strings.Join(items, Dim.Render(" · ")) + "\n" + Dim.Render("run ") + Accent.Render(hint)
-	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(yellow).Padding(0, 1)
-	errln(box.Render(body))
 }
 
 // Table prints rows to stdout with a rounded border; first column bold.
@@ -111,4 +93,28 @@ func KV(pairs [][2]string) {
 	for _, p := range pairs {
 		lipgloss.Println(Dim.Render(fmt.Sprintf("%10s", p[0])) + "  " + p[1])
 	}
+}
+
+// Tilde shortens paths under the home directory to ~/…
+func Tilde(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return path
+	}
+	if path == home {
+		return "~"
+	}
+	if rest, ok := strings.CutPrefix(path, home+string(os.PathSeparator)); ok {
+		return "~" + string(os.PathSeparator) + rest
+	}
+	return path
+}
+
+// tildeAll shortens every home path inside a command line (display only).
+func tildeAll(s string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return s
+	}
+	return strings.ReplaceAll(s, home+string(os.PathSeparator), "~"+string(os.PathSeparator))
 }

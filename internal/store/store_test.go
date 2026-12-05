@@ -1,9 +1,6 @@
 package store
 
-import (
-	"path/filepath"
-	"testing"
-)
+import "testing"
 
 func TestTrackRoundtrip(t *testing.T) {
 	for _, tr := range []Track{{Kind: Latest}, {Branch, "feature/x"}, {Tag, "v1.0.0"}, {Commit, "abc"}} {
@@ -29,19 +26,27 @@ func TestStateSaveLoad(t *testing.T) {
 	}
 }
 
-func TestLockIsExclusive(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "x.lock")
-	f, ok := TryLockFile(path)
-	if !ok {
-		t.Fatal("first lock must succeed")
+func TestOpenWaitsForTheLock(t *testing.T) {
+	p := Paths{Home: t.TempDir()}
+	first, err := Open(p, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, ok := TryLockFile(path); ok {
-		t.Fatal("second lock must fail while the first is held")
+	waited := make(chan struct{})
+	opened := make(chan *Store)
+	go func() {
+		s, err := Open(p, func() { close(waited) })
+		if err != nil {
+			t.Error(err)
+		}
+		opened <- s
+	}()
+	<-waited // the second Open saw the lock taken
+	select {
+	case <-opened:
+		t.Fatal("second Open must wait while the first holds the lock")
+	default:
 	}
-	f.Close()
-	if g, ok := TryLockFile(path); !ok {
-		t.Fatal("lock must be free after close")
-	} else {
-		g.Close()
-	}
+	first.Close()
+	(<-opened).Close()
 }

@@ -36,7 +36,7 @@ func (c cmd) command(args ...string) *exec.Cmd {
 		args = append([]string{"-C", c.repo}, args...)
 	}
 	x := exec.Command("git", args...)
-	// Never hang on a credentials prompt: background checks have no terminal.
+	// Never hang on a credentials prompt: nab drives git non-interactively.
 	x.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	if c.auth {
 		// The gh token, passed through env so it never shows in `ps`.

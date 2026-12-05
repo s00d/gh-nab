@@ -1,6 +1,7 @@
 package install
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/cli/go-gh/v2/pkg/repository"
@@ -19,11 +20,20 @@ func TestParseSource(t *testing.T) {
 		{"https://u@host.xyz/me/t", "https://u@host.xyz/me/t", ""},
 		{"file:///tmp/r@dev", "file:///tmp/r", "dev"},
 		{"/abs/repo", "/abs/repo", ""},
+		{"/abs/repo@dev", "/abs/repo", "dev"},
 	}
 	for _, c := range cases {
 		if u, s := ParseSource(c.in); u != c.url || s != c.spec {
 			t.Errorf("%s: got %s %q", c.in, u, s)
 		}
+	}
+}
+
+func TestRelativeLocalRepoBecomesAbsolute(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if u, spec := ParseSource("./tool@v1"); u != filepath.Join(dir, "tool") || spec != "v1" {
+		t.Fatal(u, spec)
 	}
 }
 

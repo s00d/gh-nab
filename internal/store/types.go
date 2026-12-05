@@ -69,18 +69,3 @@ type Cache struct {
 	CheckedAt int64             `toml:"checked_at"`
 	Outdated  map[string]string `toml:"outdated"` // name -> available version
 }
-
-type AutoUpdate string
-
-const (
-	AutoOff    AutoUpdate = "off"
-	AutoNotify AutoUpdate = "notify"
-	AutoApply  AutoUpdate = "apply"
-)
-
-type Config struct {
-	AutoUpdate    AutoUpdate `toml:"auto_update"`
-	CheckInterval int64      `toml:"check_interval"` // seconds
-}
-
-func DefaultConfig() Config { return Config{AutoUpdate: AutoNotify, CheckInterval: 3600} }

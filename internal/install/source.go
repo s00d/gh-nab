@@ -16,7 +16,14 @@ func ParseSource(s string) (gitURL, spec string) {
 	if i := strings.LastIndex(s, "@"); i > 0 && i < len(s)-1 && hasPath(s[:i]) {
 		base, spec = s[:i], s[i+1:]
 	}
-	if strings.Contains(base, "://") || strings.HasPrefix(base, "git@") || filepath.IsAbs(base) || strings.HasPrefix(base, ".") {
+	if strings.Contains(base, "://") || strings.HasPrefix(base, "git@") {
+		return base, spec
+	}
+	if filepath.IsAbs(base) || strings.HasPrefix(base, ".") {
+		// A local repo: absolute, so the cached clone (elsewhere) still finds it.
+		if abs, err := filepath.Abs(base); err == nil {
+			return abs, spec
+		}
 		return base, spec
 	}
 	if r, err := repository.Parse(base); err == nil {

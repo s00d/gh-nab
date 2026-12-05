@@ -170,7 +170,7 @@ func (j *job) fromRelease(pattern string) error {
 }
 
 func (j *job) checkout(src string) error {
-	return ui.Run("fetching source", "source checked out "+ui.Dim.Render(src), func() error {
+	return ui.Run("fetching source", "source checked out "+ui.Dim.Render(ui.Tilde(src)), func() error {
 		if err := gitx.Fetch(j.repo, j.url, j.target, true); err != nil {
 			return err
 		}

@@ -137,7 +137,7 @@ func goLive(paths store.Paths, bins, oldNames []string) ([]string, error) {
 			platform.Unlink(filepath.Join(paths.Bin(), o))
 		}
 	}
-	ui.OK("linked " + ui.Bold.Render(strings.Join(names, ", ")) + ui.Dim.Render(" → "+paths.Bin()))
+	ui.OK("linked " + ui.Bold.Render(strings.Join(names, ", ")) + ui.Dim.Render(" → "+ui.Tilde(paths.Bin())))
 	return names, nil
 }
 

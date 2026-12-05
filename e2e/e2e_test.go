@@ -73,7 +73,7 @@ func (e *env) commit(dir, manifest string) string {
 
 func (e *env) nab(args ...string) (string, error) {
 	c := exec.Command(bin, args...)
-	c.Env = append(os.Environ(), "NAB_HOME="+e.home, "NAB_NO_CHECK=1", "HOME="+e.root, "NO_COLOR=1")
+	c.Env = append(os.Environ(), "NAB_HOME="+e.home, "HOME="+e.root, "NO_COLOR=1")
 	out, err := c.CombinedOutput()
 	return string(out), err
 }
@@ -146,11 +146,11 @@ func TestSourceBuildTagsPinUnpinGCRemove(t *testing.T) {
 
 	e.commit(repo, hello+"\n# 2")
 	e.sh(repo, "git tag v0.2.0 && git tag v0.3.0-rc.1")
-	e.ok("__check")
+	contains(t, e.ok("ls"), "hello\tv0.1.0\tlatest\tfalse\t\n") // nothing known until checked by hand
+	contains(t, e.ok("o"), "hello\tv0.1.0\tv0.2.0")
 	cache, _ := os.ReadFile(filepath.Join(e.home, "cache.toml"))
 	contains(t, string(cache), `hello = "v0.2.0"`)
 	contains(t, e.ok("ls"), "v0.2.0")
-	contains(t, e.ok("o"), "hello\tv0.1.0\tv0.2.0")
 
 	e.ok("up")
 	if got := e.run("hello"); got != "hello v0.2.0" {

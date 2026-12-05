@@ -35,7 +35,6 @@ var (
 	iconFail = Red.Bold(true).Render("✗")
 	iconWarn = Yellow.Bold(true).Render("!")
 	iconDone = Green.Bold(true).Render("✔")
-	iconUp   = Yellow.Bold(true).Render("⬆")
 	bar      = lipgloss.NewStyle().Foreground(dark).Render("│")
 )
 

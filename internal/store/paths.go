@@ -37,10 +37,7 @@ func (p Paths) Repo(url string) string     { return filepath.Join(p.Repos(), Rep
 func (p Paths) Build(name string) string   { return filepath.Join(p.Home, "build", name) }
 func (p Paths) StateFile() string          { return filepath.Join(p.Home, "state.toml") }
 func (p Paths) CacheFile() string          { return filepath.Join(p.Home, "cache.toml") }
-func (p Paths) ConfigFile() string         { return filepath.Join(p.Home, "config.toml") }
 func (p Paths) StateLock() string          { return filepath.Join(p.Home, "state.lock") }
-func (p Paths) CheckLock() string          { return filepath.Join(p.Home, "check.lock") }
-func (p Paths) CheckLog() string           { return filepath.Join(p.Home, "check.log") }
 
 // Prefix is the install dir of one version: pkgs/<name>/<sha12>.
 func (p Paths) Prefix(name, sha string) string {

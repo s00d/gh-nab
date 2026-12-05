@@ -33,7 +33,7 @@ func addCmd() *cobra.Command {
 			}
 			defer st.Close()
 			var refs resolve.Refs
-			err = ui.Run("checking "+url, "found "+ui.Bold.Render(install.RepoName(url))+" "+ui.Dim.Render(url), func() (err error) {
+			err = ui.Run("checking "+ui.Tilde(url), "found "+ui.Bold.Render(install.RepoName(url))+" "+ui.Dim.Render(ui.Tilde(url)), func() (err error) {
 				refs, err = gitx.LsRemote(url)
 				return err
 			})
@@ -102,6 +102,6 @@ func onPath(p store.Paths) bool {
 
 func pathHint(p store.Paths) {
 	if !onPath(p) {
-		ui.Warn(p.Bin() + " is not on PATH: run `gh nab shell-init --write`")
+		ui.Warn(ui.Tilde(p.Bin()) + " is not on PATH: run `gh nab shell-init --write`")
 	}
 }

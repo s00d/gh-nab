@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://github.com/s00d/gh-nab#readme
+    about: Commands, versions and the nab.toml format before opening an issue.
+  - name: GitHub CLI
+    url: https://cli.github.com/manual/
+    about: Installing gh, logging in, managing extensions.

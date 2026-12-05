@@ -39,7 +39,7 @@ func infoCmd() *cobra.Command {
 				{"track", p.Track.String()},
 				{"pinned", pinned},
 				{"bins", strings.Join(p.Bins, ", ")},
-				{"prefix", ui.Dim.Render(paths().Prefix(name, p.SHA))},
+				{"prefix", ui.Dim.Render(ui.Tilde(paths().Prefix(name, p.SHA)))},
 			}
 			if p.App != "" {
 				rows = append(rows[:1], append([][2]string{{"app", p.App}}, rows[1:]...)...)

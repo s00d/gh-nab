@@ -1,77 +1,133 @@
+[![gh extension](https://img.shields.io/badge/gh-extension-181717?style=for-the-badge&logo=github)](https://cli.github.com/manual/gh_extension)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-blue?style=for-the-badge)](https://github.com/s00d/gh-nab)
+[![GitHub release](https://img.shields.io/github/v/release/s00d/gh-nab?style=for-the-badge)](https://github.com/s00d/gh-nab/releases)
+[![Downloads](https://img.shields.io/github/downloads/s00d/gh-nab/total?style=for-the-badge)](https://github.com/s00d/gh-nab/releases)
+[![GitHub issues](https://img.shields.io/github/issues/s00d/gh-nab?style=for-the-badge)](https://github.com/s00d/gh-nab/issues)
+[![GitHub stars](https://img.shields.io/github/stars/s00d/gh-nab?style=for-the-badge)](https://github.com/s00d/gh-nab/stargazers)
+[![License](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](LICENSE)
+[![Donate](https://img.shields.io/badge/Donate-Donationalerts-ff4081?style=for-the-badge)](https://www.donationalerts.com/r/s00d88)
+
+<p align="center">
+  <img src="assets/demo.gif" alt="gh nab demo" width="640"/>
+</p>
+
 # gh nab
 
-Install anything straight from git repos. A `gh` extension: no formula repo,
-no review queue, no checksums ceremony. A repo describes how it installs
-(or doesn't, and nab takes its GitHub release); you install, update and pin
-by tags or branches.
+Install anything straight from git repos. A [`gh`](https://github.com/cli/cli) extension
+with no formula repo, no review queue and no checksum ceremony: a repo describes how it
+installs (or doesn't, and nab takes its GitHub release), you install, update and pin by
+tags or branches. Updates happen only when you ask.
 
 ```bash
 gh extension install s00d/gh-nab
-gh nab shell-init --write          # put ~/.nab/bin on PATH once
-gh nab add junegunn/fzf            # latest release asset for this OS/arch
+gh nab shell-init --write     # put ~/.nab/bin on PATH once
+gh nab add junegunn/fzf       # latest release asset for this OS/arch
 ```
+
+---
+
+## Contents
+
+- [Installation](#installation)
+- [Commands](#commands)
+- [Versions and updates](#versions-and-updates)
+- [nab.toml](#nabtoml)
+  - [Install steps](#install-steps)
+  - [Platforms](#platforms)
+  - [Hooks and variables](#hooks-and-variables)
+  - [Several programs in one repo](#several-programs-in-one-repo)
+- [How it works](#how-it-works)
+- [License](#license)
+
+---
+
+## Installation
+
+You need [`gh`](https://github.com/cli/cli) and `git`.
+
+```bash
+gh extension install s00d/gh-nab
+gh nab shell-init --write
+```
+
+`shell-init --write` adds `~/.nab/bin` to your shell rc (zsh, bash, fish) or, on Windows,
+to the user `PATH`. Without `--write` it prints the line so you can place it yourself.
+
+Update nab itself: `gh extension upgrade nab`.
 
 ### New to `gh`?
 
 `gh` is [GitHub CLI](https://github.com/cli/cli), GitHub's official command-line tool;
-nab runs as one of its extensions. You need `gh` and `git` installed:
+nab runs as one of its extensions.
 
 1. Install `gh`: [installation guide](https://github.com/cli/cli#installation)
    (`brew install gh`, `winget install --id GitHub.cli`, `sudo apt install gh`, …).
 2. Log in: `gh auth login` ([docs](https://cli.github.com/manual/gh_auth_login)).
-   Public repos work without it, private repos and higher API limits need it.
+   Public repos work without it; private repos and higher API limits need it.
 3. Install nab: `gh extension install s00d/gh-nab`.
 
 More: [GitHub CLI manual](https://cli.github.com/manual/),
-[about extensions](https://docs.github.com/en/github-cli/github-cli/using-github-cli-extensions),
+[using extensions](https://docs.github.com/en/github-cli/github-cli/using-github-cli-extensions),
 [`gh extension` commands](https://cli.github.com/manual/gh_extension).
+
+---
 
 ## Commands
 
-| command | aliases | what |
+| Command | Aliases | What it does |
 |---|---|---|
 | `add <repo>[@ref]` | `a`, `i`, `install` | install; `@tag`, `@branch` or `@sha`; `-a app` for multi-app repos; `-f` reinstall |
 | `remove <name>...` | `rm`, `r`, `uninstall` | uninstall (runs the `uninstall` hook) |
 | `list` | `ls`, `l` | installed programs (tab-separated when piped) |
-| `upgrade [name...]` | `up`, `u`, `update` | update everything not pinned |
-| `outdated` | `o`, `od` | check for updates now |
-| `pin <name> [ref]` | `p` | freeze, optionally at another tag/branch/sha |
+| `outdated` | `o`, `od` | check every repo for updates |
+| `upgrade [name...]` | `up`, `u`, `update` | update everything not pinned, or only the named ones |
+| `pin <name> [ref]` | `p` | freeze, optionally at another tag, branch or sha |
 | `unpin <name>` | `un`, `pu` | follow updates again |
 | `info <name>` | `show`, `s` | details |
 | `init` | | write a `nab.toml` template |
 | `gc` | `clean` | delete old versions and unused caches |
 | `shell-init [-w]` | `sh`, `path` | print or write the PATH line |
 
-`<repo>` is `owner/repo`, `host/owner/repo` or any git URL (`git@…`, `https://gitlab.com/…`, `file:///…`).
-Updating nab itself: `gh extension upgrade nab`.
+`<repo>` is `owner/repo`, `host/owner/repo`, any git URL (`git@…`, `https://gitlab.com/…`,
+`file:///…`) or a local path (`./tool`).
 
-## Versions
+```bash
+gh nab a s00d/tool              # latest tag
+gh nab a s00d/tool@main         # follow a branch
+gh nab a s00d/tool@v1.2.0       # pinned tag
+gh nab a s00d/suite -a cli      # one program of a multi-app repo
+gh nab o && gh nab up           # see what's new, then update
+gh nab p tool                   # keep this version
+```
 
-- no `@ref`: highest semver tag (stable first), or the default branch if the repo has no tags;
+---
+
+## Versions and updates
+
+- no `@ref`: the highest semver tag (stable first, prereleases only if there's nothing else),
+  or the default branch if the repo has no tags;
 - `@branch`: follows the branch, every new commit is an update;
 - `@tag` / `@sha`: pinned.
 
-Every run checks for updates in the background (one `git ls-remote` per repo,
-8 in parallel, at most once an hour) and shows them on the next run. Commands
-never wait for the network. Settings in `~/.nab/config.toml`:
+Nothing runs in the background and nothing updates by itself. `gh nab outdated` asks each
+repo for its refs (one `git ls-remote`, 8 in parallel) and shows what's newer;
+`gh nab upgrade` installs it. Pinned programs are skipped until `unpin`.
 
-```toml
-auto_update = "notify"   # off | notify | apply (update in the background)
-check_interval = 3600    # seconds
-```
+---
 
 ## nab.toml
 
-Optional. Without it nab installs the release asset of the tag that matches
-your OS and architecture. With it a repo can do anything:
+Optional. Without it nab installs the GitHub release asset of the tag that matches your OS
+and architecture (an error if the repo has none). With it a repo can do anything.
+`gh nab init` writes a commented template.
 
 ```toml
-bins = ["tool"]                    # default: the executables found
+bins = ["tool"]                    # default: the repo name, else every executable
 
 [install.default]                  # build from source, in a checkout of the ref
 run = ["make", "cp tool{exe} \"{prefix}/\""]
 
-[install.darwin]                   # GitHub release asset, regexp narrows the pick
+[install.darwin]                   # GitHub release asset, the regexp narrows the pick
 asset = "universal"
 
 [install.linux-arm64]              # or any URL
@@ -86,26 +142,60 @@ uninstall = "rm -rf ~/.tool"
 fix_sign = true                    # strip quarantine, ad-hoc sign unsigned binaries
 ```
 
-Sections are picked by platform, the most specific wins: `<os>-<arch>`,
-`<os>`, `unix`/`windows`, `default` (os: `darwin linux windows`,
-arch: `amd64 arm64`). Commands run with `sh -c` (PowerShell on Windows);
-set `shell = "bash -c"` to change it.
+### Install steps
 
-Variables: `{name} {tag} {version} {sha} {os} {arch} {exe} {prefix} {src}
-{home} {old_version}`. Paths may contain spaces: quote them.
+| Keys | Source |
+|---|---|
+| `url` (+ optional `run`) | download, unpack (`tar.gz`, `tgz`, `tar`, `zip` or a raw binary), then run |
+| `run` only | source build: commands run in a checkout of the ref (`{src}`) |
+| `asset` or nothing | GitHub release asset of the tag, picked by OS and arch |
 
-Several programs in one repo: one `[apps.<name>]` table per program, each a
-full app (`bins`, `install`, `hooks`, …). Users install only what they pick:
-`gh nab add owner/repo -a cli -a server` (a menu when `-a` is missing).
+Build results go to `{prefix}`; whatever lands there is linked into `~/.nab/bin`.
+
+### Platforms
+
+Sections are picked by platform, the most specific wins: `<os>-<arch>`, `<os>`,
+`unix` / `windows`, `default` (os: `darwin linux windows`, arch: `amd64 arm64`).
+Commands run with `sh -c` (PowerShell on Windows); set `shell = "bash -c"` to change it.
+
+### Hooks and variables
+
+Hooks: `pre_install`, `post_install`, `uninstall`, per platform like install steps.
+
+Variables: `{name} {tag} {version} {sha} {os} {arch} {exe} {prefix} {src} {home}
+{old_version}`. Paths may contain spaces: quote them.
+
+### Several programs in one repo
+
+One `[apps.<name>]` table per program, each a full app (`bins`, `install`, `hooks`, …).
+Users install only what they pick: `gh nab add owner/repo -a cli -a server`
+(a menu appears when `-a` is missing).
+
+```toml
+[apps.cli.install.default]
+run = ["make cli", "cp cli{exe} \"{prefix}/\""]
+
+[apps.server.install.default]
+asset = "server"
+```
+
+---
 
 ## How it works
 
-- `~/.nab/pkgs/<name>/<sha>/` holds each version; `~/.nab/bin` links to the
-  current one. An update is built next to the old version and goes live by
-  swapping the links, so a failed build or hook never breaks what works.
-- Repos are cached as shallow blob-less clones: reading `nab.toml` costs a few
-  KB; the full tree is fetched only for source builds.
+- `~/.nab/pkgs/<name>/<sha>/` holds each version; `~/.nab/bin` links to the current one.
+  An update is built next to the old version and goes live by swapping the links, so a
+  failed build or hook never breaks what works. `gc` removes the old ones.
+- Repos are cached as shallow blob-less clones: reading `nab.toml` costs a few KB; the
+  full tree is fetched only for source builds.
 - Private GitHub repos use your `gh` login.
-- macOS: downloaded binaries lose the quarantine flag and get an ad-hoc
-  signature when theirs is missing (otherwise arm64 kills them).
+- macOS: downloaded binaries lose the quarantine flag and get an ad-hoc signature when
+  theirs is missing (otherwise arm64 kills them).
 - Windows: links are hard links; a running exe is moved aside, not overwritten.
+- `NAB_HOME` moves everything from `~/.nab` elsewhere.
+
+---
+
+## License
+
+[MIT](LICENSE)

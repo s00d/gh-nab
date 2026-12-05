@@ -61,11 +61,6 @@ func LoadCache(p Paths) (Cache, error) {
 	return c, err
 }
 
-func LoadConfig(p Paths) (Config, error) {
-	c := DefaultConfig()
-	return c, Load(p.ConfigFile(), &c)
-}
-
 func Now() int64 { return time.Now().Unix() }
 
 // Store is the single owner of state + cache while a command changes them.
@@ -115,17 +110,3 @@ func (s *Store) Save() error {
 
 // Close releases the lock (the OS also does it if the process dies).
 func (s *Store) Close() error { return s.lock.Close() }
-
-// TryLockFile takes an exclusive lock on path without waiting.
-// The returned file must stay open for as long as the lock is needed.
-func TryLockFile(path string) (*os.File, bool) {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
-	if err != nil {
-		return nil, false
-	}
-	if !tryLock(f) {
-		f.Close()
-		return nil, false
-	}
-	return f, true
-}

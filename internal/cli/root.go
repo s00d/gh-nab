@@ -5,7 +5,7 @@ package cli
 import (
 	"runtime/debug"
 
-	"github.com/s00d/gh-nab/internal/check"
+	"github.com/s00d/gh-nab/internal/platform"
 	"github.com/s00d/gh-nab/internal/store"
 	"github.com/s00d/gh-nab/internal/ui"
 	"github.com/spf13/cobra"
@@ -19,9 +19,6 @@ func version() string {
 	return "dev"
 }
 
-// quiet commands skip the update banner.
-var quiet = map[string]bool{"upgrade": true, "outdated": true, "shell-init": true, "__check": true}
-
 func newRoot() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "nab",
@@ -31,16 +28,16 @@ func newRoot() *cobra.Command {
 		Version:       version(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+		PersistentPreRunE: func(*cobra.Command, []string) error {
 			paths, err := store.PathsFromEnv()
 			if err == nil {
-				check.OnStartup(paths, !quiet[cmd.Name()])
+				platform.CleanupOld(paths.Bin()) // Windows: exes moved aside by an earlier update
 			}
 			return err
 		},
 	}
 	root.AddCommand(addCmd(), removeCmd(), listCmd(), upgradeCmd(), outdatedCmd(), pinCmd(), unpinCmd(),
-		infoCmd(), initCmd(), gcCmd(), shellInitCmd(), checkCmd())
+		infoCmd(), initCmd(), gcCmd(), shellInitCmd())
 	return root
 }
 
@@ -61,13 +58,4 @@ func paths() store.Paths {
 // open takes the state lock, telling the user if they have to wait.
 func open() (*store.Store, error) {
 	return store.Open(paths(), func() { ui.Info("waiting for another gh nab to finish…") })
-}
-
-func checkCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:    "__check",
-		Hidden: true,
-		Args:   cobra.NoArgs,
-		RunE:   func(*cobra.Command, []string) error { return check.Background(paths()) },
-	}
 }
