@@ -15,6 +15,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # tags, so Go stamps the version into the binary
+      # Modules from main's CI cache (a tag can read the default branch's
+      # caches); the action's own setup-go cache never matches.
+      - id: go # the runner's Go: same paths as in ci, which the cache version depends on
+        run: |
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ steps.go.outputs.mod }}
+            ${{ steps.go.outputs.build }}
+          key: go-Linux-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-Linux-${{ hashFiles('go.sum') }}-
+            go-Linux-
       - uses: cli/gh-extension-precompile@v2
         with:
           go_version_file: go.mod
