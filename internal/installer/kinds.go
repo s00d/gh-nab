@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -58,7 +59,7 @@ func placePkg(sys System, file string, old []store.Receipt) (store.Receipt, erro
 	return r, nil
 }
 
-// removePkg deletes the files a package installed (macOS has no package
+// removePkg (pkgutil paths are POSIX: path, not filepath) deletes the files a package installed (macOS has no package
 // uninstaller), its bundles whole, then forgets the package.
 func removePkg(sys System, r store.Receipt) error {
 	for _, id := range r.IDs {
@@ -69,25 +70,25 @@ func removePkg(sys System, r store.Receipt) error {
 		root := "/"
 		for _, l := range strings.Split(info, "\n") {
 			if v, ok := strings.CutPrefix(l, "volume: "); ok {
-				root = filepath.Join(v, root)
+				root = path.Join(v, root)
 			}
 		}
 		for _, l := range strings.Split(info, "\n") {
 			if v, ok := strings.CutPrefix(l, "location: "); ok {
-				root = filepath.Join(root, v)
+				root = path.Join(root, v)
 			}
 		}
 		var paths []string
 		files, _ := sys.Run.Output("pkgutil", "--only-files", "--files", id)
 		for _, f := range strings.Split(strings.TrimSpace(files), "\n") {
 			if f != "" && !strings.Contains(f, ".app/") {
-				paths = append(paths, filepath.Join(root, f))
+				paths = append(paths, path.Join(root, f))
 			}
 		}
 		dirs, _ := sys.Run.Output("pkgutil", "--only-dirs", "--files", id)
 		for _, d := range strings.Split(strings.TrimSpace(dirs), "\n") {
 			if strings.HasSuffix(d, ".app") && !strings.Contains(d, ".app/") {
-				paths = append(paths, filepath.Join(root, d))
+				paths = append(paths, path.Join(root, d))
 			}
 		}
 		for len(paths) > 0 {

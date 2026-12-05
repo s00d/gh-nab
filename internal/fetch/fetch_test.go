@@ -103,7 +103,7 @@ func TestUnpackSystemTarFormatsAndSingleFiles(t *testing.T) {
 	if err := Unpack(arc, filepath.Base(arc), out, "zed"); err != nil {
 		t.Fatal(err)
 	}
-	if st, err := os.Stat(filepath.Join(out, "zed")); err != nil || st.Mode()&0o100 == 0 {
+	if st, err := os.Stat(filepath.Join(out, "zed")); err != nil || !executable(st) {
 		t.Fatal("a single .gz becomes the named, executable program:", err)
 	}
 
@@ -112,7 +112,7 @@ func TestUnpackSystemTarFormatsAndSingleFiles(t *testing.T) {
 	if err := Unpack(raw, "jq-macos-arm64", out, "jq"); err != nil {
 		t.Fatal(err)
 	}
-	if st, err := os.Stat(filepath.Join(out, "jq")); err != nil || st.Mode()&0o100 == 0 {
+	if st, err := os.Stat(filepath.Join(out, "jq")); err != nil || !executable(st) {
 		t.Fatal("a raw binary is renamed and executable:", err)
 	}
 }
@@ -146,3 +146,6 @@ func TestUnzipKeepsSymlinks(t *testing.T) {
 		t.Fatal("link must resolve inside the bundle")
 	}
 }
+
+// executable: Windows has no exec bit, the file being there is enough.
+func executable(st os.FileInfo) bool { return runtime.GOOS == "windows" || st.Mode()&0o100 != 0 }
