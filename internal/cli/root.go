@@ -4,6 +4,7 @@ package cli
 
 import (
 	"runtime/debug"
+	"strings"
 
 	"github.com/s00d/gh-nab/internal/platform"
 	"github.com/s00d/gh-nab/internal/store"
@@ -11,10 +12,12 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// version comes from the module version Go stamps from the git tag at build time.
+// version comes from the module version Go stamps from the git tag at build
+// time. The release action writes its dist/ into the checkout before
+// building, so Go marks the tree "+dirty": that mark says nothing here.
 func version() string {
 	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
-		return bi.Main.Version
+		return strings.TrimSuffix(bi.Main.Version, "+dirty")
 	}
 	return "dev"
 }
