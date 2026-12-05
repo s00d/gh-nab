@@ -40,6 +40,9 @@ func Error(msg string) {
 	errln(iconFail + " " + Red.Bold(true).Render("error") + Dim.Render(": ") + msg)
 }
 
+// Command shows a command for the user to copy, alone on its line.
+func Command(cmd string) { errln("    " + Bold.Render(cmd)) }
+
 // Cmd shows a command that is about to run.
 func Cmd(stage, cmd string) {
 	errln("  " + Accent.Render("$") + " " + Dim.Render(stage+":") + " " + tildeAll(cmd))

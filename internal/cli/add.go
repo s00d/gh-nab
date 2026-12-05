@@ -10,6 +10,7 @@ import (
 	"github.com/s00d/gh-nab/internal/gitx"
 	"github.com/s00d/gh-nab/internal/install"
 	"github.com/s00d/gh-nab/internal/manifest"
+	"github.com/s00d/gh-nab/internal/platform"
 	"github.com/s00d/gh-nab/internal/resolve"
 	"github.com/s00d/gh-nab/internal/store"
 	"github.com/s00d/gh-nab/internal/ui"
@@ -110,8 +111,24 @@ func pathHint(p store.Paths) {
 	case err != nil:
 		ui.Warn(ui.Tilde(p.Bin()) + " is not on PATH and adding it failed: " + err.Error())
 	case changed:
-		ui.OK("added " + ui.Bold.Render(ui.Tilde(p.Bin())) + " to PATH in " + ui.Tilde(where) + ui.Dim.Render(": open a new terminal"))
+		ui.OK("added " + ui.Bold.Render(ui.Tilde(p.Bin())) + " to PATH in " + ui.Tilde(where) + ui.Dim.Render(": new terminals have it"))
 	default:
-		ui.Info("open a new terminal to use it (" + ui.Tilde(p.Bin()) + " is set up in " + ui.Tilde(where) + ")")
+		ui.Info(ui.Tilde(p.Bin()) + " is set up in " + ui.Tilde(where) + ", new terminals have it")
 	}
+	if err == nil {
+		// A child process can't change its shell's PATH: hand over the line.
+		ui.Info("this terminal: run")
+		ui.Command(nowLine(p.Bin()))
+	}
+}
+
+// nowLine puts bin on PATH in the running shell.
+func nowLine(bin string) string {
+	switch {
+	case platform.OS == "windows":
+		return `$env:Path = "` + bin + `;" + $env:Path`
+	case filepath.Base(os.Getenv("SHELL")) == "fish":
+		return "fish_add_path " + bin
+	}
+	return `export PATH="` + bin + `:$PATH"`
 }
