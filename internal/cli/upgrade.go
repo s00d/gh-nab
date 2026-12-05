@@ -14,9 +14,13 @@ import (
 func findUpdates(st *store.Store, only []string) []check.Found {
 	var found []check.Found
 	var failed []check.Failure
-	t := ui.Start("checking " + plural(len(st.State.Pkgs), "program") + " for updates")
+	n := len(st.State.Pkgs)
+	if len(only) > 0 {
+		n = len(only)
+	}
+	t := ui.Start("checking " + plural(n, "program") + " for updates")
 	found, failed = check.Outdated(st.State.Pkgs, only)
-	t.Done(fmt.Sprintf("checked %s, %s", plural(len(st.State.Pkgs), "program"), plural(len(found), "update")))
+	t.Done(fmt.Sprintf("checked %s, %s", plural(n, "program"), plural(len(found), "update")))
 	for _, f := range failed {
 		ui.Warn(f.Name + ": " + f.Err.Error())
 	}

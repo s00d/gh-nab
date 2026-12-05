@@ -443,3 +443,27 @@ func TestRequiresStopsBeforeBuilding(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// `up <name>` updates that one; the others keep waiting.
+func TestUpgradeOnlyNamed(t *testing.T) {
+	e := setup(t)
+	a, urlA := e.repo("hello", hello)
+	b, urlB := e.repo("hello2", strings.ReplaceAll(hello, "hello", "hello2"))
+	for _, r := range []string{a, b} {
+		e.sh(r, "git tag v0.1.0")
+	}
+	e.ok("add", urlA)
+	e.ok("add", urlB)
+	for _, r := range []string{a, b} {
+		e.commit(r, "")
+		e.sh(r, "git tag v0.2.0")
+	}
+	contains(t, e.ok("up", "hello2"), "checked 1 program, 1 update")
+	if got := e.run("hello2"); got != "hello2 v0.2.0" {
+		t.Fatal(got)
+	}
+	if got := e.run("hello"); got != "hello v0.1.0" {
+		t.Fatal("not named, not updated:", got)
+	}
+	contains(t, e.ok("o"), "v0.2.0")
+}
