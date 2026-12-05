@@ -18,6 +18,7 @@ var assets = []Asset{
 	{Name: "tool_1.0_linux_amd64.deb"},
 	{Name: "tool-1.0-windows-x64.zip"},
 	{Name: "tool_1.0_macos_universal"},
+	{Name: "Tool-1.0-arm64.dmg"},
 }
 
 func TestPick(t *testing.T) {
@@ -36,6 +37,9 @@ func TestPick(t *testing.T) {
 	}
 	if got, _ := Pick(assets, "darwin", "arm64", "universal"); got.Name != "tool_1.0_macos_universal" {
 		t.Error("pattern must win:", got.Name)
+	}
+	if got, _ := Pick(assets, "darwin", "arm64", `\.dmg$`); got.Name != "Tool-1.0-arm64.dmg" {
+		t.Error("an installer is picked when the pattern asks for it:", got.Name)
 	}
 	if _, err := Pick(assets, "freebsd", "amd64", ""); err == nil {
 		t.Error("unknown OS must fail")

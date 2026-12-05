@@ -16,7 +16,8 @@
 Install anything straight from git repos. A [`gh`](https://github.com/cli/cli) extension
 with no formula repo, no review queue and no checksum ceremony: a repo describes how it
 installs (or doesn't, and nab takes its GitHub release), you install, update and pin by
-tags or branches. Updates happen only when you ask.
+tags or branches. Command-line tools, desktop apps, installers: whatever the repo says.
+Updates happen only when you ask.
 
 ```bash
 gh extension install s00d/gh-nab
@@ -28,6 +29,7 @@ gh nab add junegunn/fzf       # latest release asset for this OS/arch
 
 ## Contents
 
+- [Full freedom](#full-freedom)
 - [Installation](#installation)
 - [Commands](#commands)
 - [Versions and updates](#versions-and-updates)
@@ -36,8 +38,25 @@ gh nab add junegunn/fzf       # latest release asset for this OS/arch
   - [Platforms](#platforms)
   - [Hooks and variables](#hooks-and-variables)
   - [Several programs in one repo](#several-programs-in-one-repo)
+  - [Desktop apps and installers](#desktop-apps-and-installers)
 - [How it works](#how-it-works)
 - [License](#license)
+
+---
+
+## Full freedom
+
+nab doesn't judge what you install. No formula review, no audit rules, no allow-lists of
+build systems, no forced sandbox, no "this cask must be notarized", no waiting for a
+maintainer to merge your version bump. A repo's `nab.toml` is a list of shell commands
+and nab runs them as you: build with anything, download from anywhere, copy files where
+you want, call `sudo`, run an installer.
+
+That freedom comes with responsibility: **you decide what to trust, and you answer for
+what you install.** The same is true with any package manager: an app you install can do
+anything once it runs, and extra checks in front of the install only slow down the people
+who write and ship software. Read a repo's `nab.toml` before installing it if you don't
+know the author (`gh nab add` of a repo is the same as running its script).
 
 ---
 
@@ -124,14 +143,13 @@ and architecture (an error if the repo has none). With it a repo can do anything
 ```toml
 bins = ["tool"]                    # default: the repo name, else every executable
 
-[install.default]                  # build from source, in a checkout of the ref
-run = ["make", "cp tool{exe} \"{prefix}/\""]
+[install.default]                  # GitHub release of the tag: the asset for this OS/arch
 
-[install.darwin]                   # GitHub release asset, the regexp narrows the pick
+[install.darwin]                   # a regexp narrows the pick
 asset = "universal"
 
-[install.linux-arm64]              # or any URL
-url = "https://example.com/tool-{version}-{os}-{arch}.tar.gz"
+[install.linux-arm64]              # no prebuilt asset: build from source
+run = ["make", "cp tool{exe} \"{prefix}/\""]
 
 [hooks.default]
 pre_install = "echo before"
@@ -146,11 +164,16 @@ fix_sign = true                    # strip quarantine, ad-hoc sign unsigned bina
 
 | Keys | Source |
 |---|---|
-| `url` (+ optional `run`) | download, unpack (`tar.gz`, `tgz`, `tar`, `zip` or a raw binary), then run |
+| nothing or `asset` | GitHub release asset of the tag, picked by OS and arch (`asset` is a regexp) |
 | `run` only | source build: commands run in a checkout of the ref (`{src}`) |
-| `asset` or nothing | GitHub release asset of the tag, picked by OS and arch |
+| `url` (+ optional `run`) | a file hosted outside GitHub releases, then `run` |
 
-Build results go to `{prefix}`; whatever lands there is linked into `~/.nab/bin`.
+Downloads are unpacked by type: `tar.gz`, `tgz`, `tar`, `zip`, `dmg` (macOS); anything
+else is kept as is.
+
+Build results go to `{prefix}`; the programs found there are linked into `~/.nab/bin`
+(`bins = []` links nothing). Installers (`.dmg`, `.pkg`, `.msi`, `.deb`, `.AppImage`, …)
+are picked from a release only when `asset` asks for them.
 
 ### Platforms
 
@@ -178,6 +201,34 @@ run = ["make cli", "cp cli{exe} \"{prefix}/\""]
 [apps.server.install.default]
 asset = "server"
 ```
+
+### Desktop apps and installers
+
+Not just command-line tools: set `bins = []` and let the hooks put the app where it
+belongs. Hooks run in your terminal, so `sudo` and installer prompts work.
+
+```toml
+bins = []
+
+[install.darwin]                   # Tool-1.2.0.dmg from the release; its Tool.app lands in {prefix}
+asset = '\.dmg$'
+
+[hooks.darwin]
+post_install = "rm -rf /Applications/Tool.app && ditto \"{prefix}/Tool.app\" /Applications/Tool.app"
+uninstall = "rm -rf /Applications/Tool.app"
+
+[install.windows]                  # run the setup from the release silently
+asset = 'setup\.exe$'
+run = ["Get-ChildItem \"{prefix}\\*setup.exe\" | % { Start-Process -Wait $_ -ArgumentList '/S' }"]
+
+[hooks.windows]
+uninstall = "Start-Process -Wait \"$env:LOCALAPPDATA\\Programs\\Tool\\uninstall.exe\" -ArgumentList '/S'"
+```
+
+A `.pkg` is the same: `post_install = "sudo installer -pkg \"{prefix}/Tool.pkg\" -target /"`.
+
+Updates work the same way: `gh nab up` builds the new version and runs `post_install`
+again, which replaces the copy in `/Applications`.
 
 ---
 

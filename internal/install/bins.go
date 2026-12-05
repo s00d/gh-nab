@@ -13,9 +13,10 @@ import (
 // findBins locates the binaries to link. Each wanted entry is a path inside
 // prefix, or a file name searched below it (archives often wrap everything
 // into a top-level dir). With no wanted list: a file named like the package,
-// else every executable in the tree.
+// else every executable in the tree. An empty list (bins = []) links nothing:
+// desktop apps and installers place themselves in hooks.
 func findBins(prefix string, wanted []string, name string) ([]string, error) {
-	if len(wanted) == 0 {
+	if wanted == nil {
 		if p, ok := find(prefix, name); ok {
 			return []string{p}, nil
 		}

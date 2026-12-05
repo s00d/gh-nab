@@ -9,4 +9,5 @@ First version.
 - Optional `nab.toml`: GitHub release assets, URLs or source builds per platform; hooks; several programs per repo.
 - Updates only on request (`outdated`, `upgrade`); nothing runs in the background.
 - Atomic switch between versions; a failed update keeps the old one.
+- Desktop apps and installers: `bins = []`, `.dmg` unpacking, installer assets by pattern, hooks with a terminal (`sudo` works).
 - macOS quarantine removal and ad-hoc signing; Windows hard links.

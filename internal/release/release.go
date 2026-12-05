@@ -36,7 +36,9 @@ var (
 		"arm64": {"arm64", "aarch64"},
 	}
 	// Assets that are never the program itself.
-	skip = regexp.MustCompile(`(?i)(\.sha\d*|\.sig|\.asc|\.pem|\.sbom|\.json|\.txt|checksums?|\.deb|\.rpm|\.apk|\.msi|\.pkg|\.dmg|\.appimage)$`)
+	skip = regexp.MustCompile(`(?i)(\.sha\d*|\.sig|\.asc|\.pem|\.sbom|\.json|\.txt|checksums?)$`)
+	// Installers and packages: picked only when the asset pattern asks for them.
+	installer = regexp.MustCompile(`(?i)(\.deb|\.rpm|\.apk|\.msi|\.pkg|\.dmg|\.appimage)$`)
 )
 
 func words(dict map[string][]string, key string) *regexp.Regexp {
@@ -59,7 +61,7 @@ func Pick(assets []Asset, goos, goarch, match string) (Asset, error) {
 	}
 	var list []scored
 	for _, a := range assets {
-		if skip.MatchString(a.Name) || (m != nil && !m.MatchString(a.Name)) {
+		if skip.MatchString(a.Name) || (m == nil && installer.MatchString(a.Name)) || (m != nil && !m.MatchString(a.Name)) {
 			continue
 		}
 		s := 0

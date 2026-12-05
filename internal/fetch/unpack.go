@@ -12,7 +12,7 @@ import (
 )
 
 // Unpack extracts file (named name) into dir by its extension: .tar.gz,
-// .tgz, .tar, .zip. Anything else is a bare binary and is moved in as name.
+// .tgz, .tar, .zip, .dmg (macOS). Anything else is a bare binary and is moved in as name.
 func Unpack(file, name, dir string) error {
 	lower := strings.ToLower(name)
 	var err error
@@ -29,6 +29,8 @@ func Unpack(file, name, dir string) error {
 		err = withFile(file, func(f *os.File) error { return untar(f, dir) })
 	case strings.HasSuffix(lower, ".zip"):
 		err = unzip(file, dir)
+	case strings.HasSuffix(lower, ".dmg"):
+		err = undmg(file, dir)
 	default:
 		return os.Rename(file, filepath.Join(dir, name))
 	}

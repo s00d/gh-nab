@@ -276,6 +276,42 @@ func TestMultiAppRepoInstallsOnlyChosen(t *testing.T) {
 	contains(t, e.fail("add", url, "-a", "gamma"), `no app "gamma"`)
 }
 
+// A desktop app: nothing linked into bin/, hooks place it and take it away.
+const desktop = `
+bins = []
+[install.unix]
+run = ["mkdir -p \"{prefix}/Tool.app\"", "echo {tag} > \"{prefix}/Tool.app/version\""]
+[hooks.default]
+post_install = "rm -rf \"{home}/../Applications/Tool.app\" && mkdir -p \"{home}/../Applications\" && cp -R \"{prefix}/Tool.app\" \"{home}/../Applications/\""
+uninstall = "rm -rf \"{home}/../Applications/Tool.app\""
+`
+
+func TestDesktopAppWithoutBins(t *testing.T) {
+	e := setup(t)
+	repo, url := e.repo("tool", desktop)
+	e.sh(repo, "git tag v1.0.0")
+	app := filepath.Join(e.root, "Applications", "Tool.app", "version")
+
+	out := e.ok("add", url)
+	contains(t, out, "tool v1.0.0 installed")
+	if strings.Contains(out, "linked") {
+		t.Fatal("nothing must be linked:\n" + out)
+	}
+	if got := e.sh(e.root, "cat \""+app+"\""); got != "v1.0.0" {
+		t.Fatal(got)
+	}
+	e.commit(repo, desktop+"\n# 2")
+	e.sh(repo, "git tag v1.1.0")
+	e.ok("up")
+	if got := e.sh(e.root, "cat \""+app+"\""); got != "v1.1.0" {
+		t.Fatal(got)
+	}
+	e.ok("rm", "tool")
+	if exists(app) {
+		t.Fatal("uninstall hook must remove the app")
+	}
+}
+
 func TestCommitPinAndBinConflict(t *testing.T) {
 	e := setup(t)
 	repo, url := e.repo("hello", hello)

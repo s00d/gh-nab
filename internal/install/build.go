@@ -43,7 +43,8 @@ func (j *job) sh(stage, script, cwd string, vars manifest.Vars) error {
 	script = vars.Expand(script)
 	ui.Cmd(stage, script)
 	c := platform.Shell(script, j.app.Shell)
-	c.Dir, c.Stdout, c.Stderr = cwd, ui.Output(), ui.Output()
+	// stdin stays the terminal: sudo, installers and prompts work in hooks.
+	c.Dir, c.Stdin, c.Stdout, c.Stderr = cwd, os.Stdin, ui.Output(), ui.Output()
 	if err := c.Run(); err != nil {
 		return fmt.Errorf("%s failed (%v): %s", stage, err, script)
 	}

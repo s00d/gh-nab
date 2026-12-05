@@ -5,23 +5,21 @@ import "strings"
 const template = `# nab.toml: how to install this repo with ` + "`gh nab add OWNER/NAME`" + `
 # Without this file nab installs the GitHub release asset that fits the machine.
 # name = "NAME"           # default: repo name
-bins = ["NAME"]           # files to put on PATH (default: the executables found)
+bins = ["NAME"]           # files to put on PATH (default: NAME, else every executable)
 
 # The most specific section wins: <os>-<arch>, <os>, unix | windows, default.
 # os: darwin linux windows   arch: amd64 arm64
 # Vars: {name} {tag} {version} {sha} {os} {arch} {exe} {prefix} {src} {home} {old_version}
 # Paths may contain spaces: always quote them, e.g. "{prefix}/bin".
 
-# Build from source: commands run in {src} (a checkout of the ref), results go to {prefix}.
+# GitHub release of the tag: the asset that fits os/arch goes into {prefix}.
 [install.default]
-run = ["make", "cp NAME{exe} \"{prefix}/\""]
+# asset = "universal"   # regexp, narrows the pick
 
-# Or take the GitHub release asset of the tag (picked by os/arch, regexp narrows it):
-# [install.darwin]
-# asset = "universal"
-# Or download any URL (tar.gz, tgz, tar, zip or a bare binary) into {prefix}:
-# [install.linux]
-# url = "https://example.com/NAME-{version}-{os}-{arch}.tar.gz"
+# No prebuilt asset for a platform? Build from source: commands run in {src}
+# (a checkout of the ref), results go to {prefix}.
+# [install.linux-arm64]
+# run = ["make", "cp NAME{exe} \"{prefix}/\""]
 
 [hooks.default]
 # pre_install = "echo before"
