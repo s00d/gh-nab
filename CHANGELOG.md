@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 (2026-12-05)
 
 - `requires` in an install step: tools it needs on PATH, with versions (`"go >= 1.22"`, `"make"`). Checked before anything runs; the install stops with the list of what to install. `check` shows what this machine lacks.
 - Tags with any prefix (`app-v2.3.1`, `server-v0.3.5`, `cli/1.2.0`) count as versions. Updates stay with the prefix they started with; `@server-v` follows the latest `server-v*` tag.
+- `upgrade <name>` reports only the programs it was asked about.
 - Download bars fit the terminal width (a wider line wrapped and left a row behind on every redraw).
 - The PATH line printed after the first `add` uses `$HOME`.
 - Version string without `+dirty`.
